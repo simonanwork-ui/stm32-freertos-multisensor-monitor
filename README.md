@@ -36,7 +36,7 @@ Hệ thống giám sát đa cảm biến sử dụng **STM32F1xx** và **FreeRTO
 | Linh kiện | Mô tả |
 |---|---|
 | STM32F1xx | Vi điều khiển chính |
-| DHT11 / DHT22 | Cảm biến nhiệt độ & độ ẩm |
+| DHT11 | Cảm biến nhiệt độ & độ ẩm |
 | MPU6050 | Cảm biến gia tốc 3 trục + con quay hồi chuyển 3 trục (I2C) |
 | Module UART/BT/WiFi | Truyền dữ liệu không dây hoặc có dây |
 
@@ -50,9 +50,10 @@ FreeRTOS Scheduler
 ├── Task: Đọc MPU6050 (gia tốc/góc quay)
 ├── Task: Xử lý & đóng gói dữ liệu
 └── Task: Truyền UART
+└── Task: Monitor system
 ```
 
-Các task giao tiếp với nhau qua **Queue** và **Semaphore** của FreeRTOS.
+Các task giao tiếp với nhau qua **MailQueue** và **Binary Semaphore** của FreeRTOS.
 
 ---
 
@@ -84,7 +85,6 @@ Các task giao tiếp với nhau qua **Queue** và **Semaphore** của FreeRTOS.
 | UART TX | PA9 (USART1) |
 | UART RX | PA10 (USART1) |
 
-> ⚠️ Cập nhật lại bảng chân nếu sơ đồ thực tế của bạn khác.
 
 ---
 
