@@ -23,9 +23,9 @@ Hệ thống giám sát đa cảm biến sử dụng **STM32F1xx** và **FreeRTO
 
 ## ✨ Tính năng
 
-- 🌡️ **Đọc nhiệt độ & độ ẩm** — Cảm biến DHT11/DHT22
+- 🌡️ **Đọc nhiệt độ & độ ẩm** — Cảm biến DHT11
 - 🧭 **Đọc gia tốc & con quay hồi chuyển** — MPU6050 qua I2C
-- 📡 **Truyền dữ liệu** — UART / Bluetooth / WiFi
+- 📡 **Truyền dữ liệu** — UART
 - ⚙️ **Đa nhiệm thời gian thực** — FreeRTOS với nhiều task độc lập
 - 📊 **Giám sát liên tục** — Các task chạy song song, không chặn nhau
 
@@ -35,10 +35,11 @@ Hệ thống giám sát đa cảm biến sử dụng **STM32F1xx** và **FreeRTO
 
 | Linh kiện | Mô tả |
 |---|---|
-| STM32F1xx | Vi điều khiển chính |
+| STM32F103 | Vi điều khiển chính |
 | DHT11 | Cảm biến nhiệt độ & độ ẩm |
 | MPU6050 | Cảm biến gia tốc 3 trục + con quay hồi chuyển 3 trục (I2C) |
-| Module UART/BT/WiFi | Truyền dữ liệu không dây hoặc có dây |
+| Module UART | Truyền dữ liệu không dây hoặc có dây |
+| Buzzer | Cảnh báo |
 
 ---
 
@@ -61,7 +62,7 @@ Các task giao tiếp với nhau qua **MailQueue** và **Binary Semaphore** củ
 
 ### Yêu cầu
 - [Keil MDK](https://www.keil.com/download/product/) v5.x trở lên
-- STM32F1xx Device Pack (cài qua Keil Pack Installer)
+- STM32F103 Device Pack (cài qua Keil Pack Installer)
 - ST-Link driver để nạp firmware
 
 ### Build & Nạp
@@ -84,7 +85,7 @@ Các task giao tiếp với nhau qua **MailQueue** và **Binary Semaphore** củ
 | MPU6050 SCL | PB6 (I2C1) |
 | UART TX | PA9 (USART1) |
 | UART RX | PA10 (USART1) |
-
+| Buzzer I/O | PA7 |
 
 ---
 
@@ -113,5 +114,3 @@ Project/
 - GitHub: [@simonanwork-ui](https://github.com/simonanwork-ui)
 
 ---
-
-> 💡 Nếu thấy project hữu ích, hãy ⭐ Star repo để ủng hộ nhé!
