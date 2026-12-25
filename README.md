@@ -1,116 +1,106 @@
-# 🚀 STM32 FreeRTOS Multisensor Monitor
+# STM32 FreeRTOS Multisensor Monitor
 
-![STM32](https://img.shields.io/badge/STM32-F1xx-blue?style=for-the-badge&logo=stmicroelectronics)
-![FreeRTOS](https://img.shields.io/badge/FreeRTOS-green?style=for-the-badge)
-![Keil](https://img.shields.io/badge/Keil-MDK-orange?style=for-the-badge)
-![License](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)
+Personal embedded firmware project by Nguyễn Văn An, developed with AI assistance. The firmware reads DHT11 and MPU6050 sensors, evaluates temperature and tilt thresholds, triggers an LED/buzzer, and sends diagnostic logs and JSON telemetry to a PC. The repository also contains a Python dashboard.
 
-Hệ thống giám sát đa cảm biến sử dụng **STM32F1xx** và **FreeRTOS**, thu thập dữ liệu từ các cảm biến nhiệt độ/độ ẩm và IMU, truyền dữ liệu qua UART.
+The current implementation uses C, STM32 HAL, CMSIS-RTOS v1 over FreeRTOS, GPIO, I2C and UART. It contains six application tasks. Bluetooth, Wi-Fi, SPI and DHT22 support are outside this implementation.
 
----
+## Architecture
 
-## 📋 Mục lục
-
-- [Tính năng](#-tính-năng)
-- [Phần cứng](#-phần-cứng)
-- [Kiến trúc phần mềm](#-kiến-trúc-phần-mềm)
-- [Cài đặt & Build](#-cài-đặt--build)
-- [Sơ đồ kết nối](#-sơ-đồ-kết-nối)
-- [Cấu trúc thư mục](#-cấu-trúc-thư-mục)
-- [Tác giả](#-tác-giả)
-
----
-
-## ✨ Tính năng
-
-- 🌡️ **Đọc nhiệt độ & độ ẩm** — Cảm biến DHT11
-- 🧭 **Đọc gia tốc & con quay hồi chuyển** — MPU6050 qua I2C
-- 📡 **Truyền dữ liệu** — UART
-- ⚙️ **Đa nhiệm thời gian thực** — FreeRTOS với nhiều task độc lập
-- 📊 **Giám sát liên tục** — Các task chạy song song, không chặn nhau
-
----
-
-## 🔧 Phần cứng
-
-| Linh kiện | Mô tả |
-|---|---|
-| STM32F103 | Vi điều khiển chính |
-| DHT11 | Cảm biến nhiệt độ & độ ẩm |
-| MPU6050 | Cảm biến gia tốc 3 trục + con quay hồi chuyển 3 trục (I2C) |
-| Module UART | Truyền dữ liệu không dây hoặc có dây |
-| Buzzer | Cảnh báo |
-
----
-
-## 🏗️ Kiến trúc phần mềm
-
-```
-FreeRTOS Scheduler
-├── Task: Đọc DHT (nhiệt độ/độ ẩm)
-├── Task: Đọc MPU6050 (gia tốc/góc quay)
-├── Task: Xử lý & đóng gói dữ liệu
-└── Task: Truyền UART
-└── Task: Monitor system
+```mermaid
+flowchart LR
+    D[DHT11 task] --> Q[Mail Queue, 14 samples]
+    M[MPU6050 task] --> Q
+    Q --> L[UART_data task / threshold evaluation]
+    L --> S[Binary semaphore]
+    S --> W[Warning task / LED and buzzer]
+    D --> V[Latest sensor values]
+    M --> V
+    V --> T[Telemetry task]
+    L --> U[Mutex-protected UART output]
+    T --> U
+    R[Monitor task] --> U
+    U --> P[PC serial reader / dashboard]
 ```
 
-Các task giao tiếp với nhau qua **MailQueue** và **Binary Semaphore** của FreeRTOS.
+| Task | Behavior |
+| --- | --- |
+| DHT11_data | Reads temperature/humidity, validates checksum, publishes a sample, then delays 1000 ms |
+| MPU6050_data | Reads acceleration/gyro through I2C, applies a complementary filter and publishes pitch/roll, then delays 20 ms |
+| UART_data | Consumes and frees mail, maintains its own latest sample, evaluates hysteresis and releases the alarm semaphore |
+| Warning_task | Waits for the semaphore, then pulses LED and buzzer ten times with 100 ms on/off delays |
+| Monitor_task | Prints heartbeat checks, free heap and stack high-water marks every 5 s |
+| Telemetry_task | Sends a DATA-prefixed JSON line every 1 s |
 
----
+Event group bits report sensor success/errors, queue allocation errors, readiness and warning state. `mPrint` uses a shared mutex to serialize UART transmissions. The mutex does not protect the shared sensor values. All task intervals include execution time and can be extended by blocking calls.
 
-## 🛠️ Cài đặt & Build
+Temperature activates an alarm at >=40 °C and clears at <=38 °C. Tilt activates at an absolute pitch or roll of >=35° and clears when both are within ±30°. All clearing conditions must hold. An alarm pulse sequence starts on entry into the warning state, rather than repeating continuously while above the threshold.
 
-### Yêu cầu
-- [Keil MDK](https://www.keil.com/download/product/) v5.x trở lên
-- STM32F103 Device Pack (cài qua Keil Pack Installer)
-- ST-Link driver để nạp firmware
+## Hardware and pin mapping
 
-### Build & Nạp
-1. Clone repo về máy:
-   ```bash
-   git clone https://github.com/simonanwork-ui/stm32-freertos-multisensor-monitor.git
-   ```
-2. Mở file `*.uvprojx` bằng Keil MDK
-3. Nhấn **Build** (`F7`)
-4. Kết nối ST-Link và nhấn **Download** (`F8`) để nạp firmware
+The Keil project targets **STM32F103C8**, Cortex-M3, with a 64 MHz system clock derived from HSI/2 and PLL x16. Confirm the physical chip before programming. A board reported as STM32F103C6T8 needs its own verified flash/RAM configuration. The configured FreeRTOS heap is 15360 bytes, so the current configuration must not be assumed to fit a C6 device.
 
----
+| Signal | Pin / configuration |
+| --- | --- |
+| DHT11 data | PA1, driver switches GPIO between output and input |
+| MPU6050 SCL / SDA | PB6 / PB7, I2C1 at 100 kHz |
+| USART1 TX / RX | PA9 / PA10, 115200 baud, 8 data bits, no parity, 1 stop bit |
+| Alarm LED | PA5, active high |
+| Buzzer control | PA7, active low |
+| Programming | ST-Link through SWD |
 
-## 🔌 Sơ đồ kết nối
+Use suitable pull-ups, module supplies and common ground. Cross MCU TX to the USB-UART RX. Confirm adapter voltage compatibility and the board wiring before connecting. ST-Link does not automatically provide a serial bridge on every model.
 
-| Cảm biến | Chân STM32 |
-|---|---|
-| DHT Data | PA1 |
-| MPU6050 SDA | PB7 (I2C1) |
-| MPU6050 SCL | PB6 (I2C1) |
-| UART TX | PA9 (USART1) |
-| UART RX | PA10 (USART1) |
-| Buzzer I/O | PA7 |
+## Firmware build
 
----
+1. Clone this repository.
+2. Install Keil MDK, ARM Compiler 5.06 update 6, ARM CMSIS 6.2.0 and Keil STM32F1xx DFP 2.4.1, matching the project configuration.
+3. Open `MDK-ARM/Project.uvprojx`, select target `Project`, then rebuild with F7.
+4. Check build size against the actual device. Configure ST-Link and download only after confirming the chip and pin mapping.
+5. Open a serial terminal at 115200 8N1 to inspect boot messages and telemetry. Close the terminal before using the Python reader or dashboard.
 
-## 📁 Cấu trúc thư mục
+Generated objects, HEX images and machine-specific IDE settings are excluded from source control. Vendor HAL/CMSIS/FreeRTOS files retain their original license notices. No blanket MIT license is asserted for the repository.
 
-```
-Project/
-├── Core/
-│   ├── Src/          # Source files chính
-│   └── Inc/          # Header files
-├── Drivers/
-│   ├── STM32F1xx/    # HAL Driver
-│   ├── DHT/          # Driver cảm biến DHT
-│   └── MPU6050/      # Driver MPU6050
-├── Middlewares/
-│   └── FreeRTOS/     # FreeRTOS kernel
-├── *.uvprojx         # Keil project file
-└── README.md
+## PC dashboard
+
+The existing folder name `WedDataBoad` is retained. Python 3 and the packages in `requirements.txt` are required.
+
+```powershell
+cd WedDataBoad
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+$env:SERIAL_PORT = "COM7"
+.\.venv\Scripts\python server.py
 ```
 
----
+Open http://127.0.0.1:8000 for the dashboard or http://127.0.0.1:8000/latest for the latest JSON state. The service binds to the local computer. To print data without the dashboard, run `read_serial.py` instead. On Linux set `SERIAL_PORT` to the actual serial device, such as `/dev/ttyUSB0`. Run only one serial consumer at a time.
 
-## 👤 Tác giả
+Example firmware output follows. This is an illustrative format, not a recorded hardware test.
 
-**simonanwork-ui**
-- GitHub: [@simonanwork-ui](https://github.com/simonanwork-ui)
+```text
+DATA:{"temp":32.0,"hum":60.0,"pitch":1.25,"roll":-2.00,"warn":0,"tick":1000,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":1}
+```
 
----
+`warn` is the cumulative warning-entry count. `reason` is a bitmask recorded on alarm entry. `tick` is the RTOS tick count, configured at 1000 Hz. Separate text monitor lines carry heap, task stack and heartbeat information. Stack high-water marks are in `StackType_t` units, not bytes.
+
+## Review and validation status
+
+See [docs/REVIEW.md](docs/REVIEW.md) for the source review, remaining limitations and hardware test checklist. A successful build establishes compiler/linker consistency. It does not establish correct sensor timing, electrical wiring, scheduling under load or end-to-end hardware behavior.
+
+The separate Linux Sensor Data Logger described in the CV is an in-progress C learning project and is not included here. The Python dashboard in this repository is a different application.
+
+## Repository layout
+
+```text
+Core/                  Application, peripheral initialization and FreeRTOS config
+DHT11/                 GPIO/timer-based DHT11 driver
+MPU6050/               I2C driver and complementary filter
+UART/                  Formatted UART output
+Drivers/               STM32 HAL and CMSIS device files
+Middlewares/           FreeRTOS and CMSIS-RTOS wrapper
+MDK-ARM/               Keil project, startup and required RTE files
+WedDataBoad/            Python serial reader and FastAPI dashboard
+docs/                  Review findings and validation checklist
+```
+## Host tests
+
+Run Python unittest discovery with "python -m unittest discover -s WedDataBoad/tests -v" from the repository root after installing the dashboard dependencies. No serial device is needed for these tests.

@@ -45,6 +45,15 @@
 
 #define EVT_SYSTEM_READY      (1 << 7)
 #define EVT_WARNING_ACTIVE    (1 << 8)
+
+
+
+#define WARN_REASON_NONE        0
+#define WARN_REASON_TEMP_HIGH   (1 << 0)
+#define WARN_REASON_PITCH_HIGH  (1 << 1)
+#define WARN_REASON_PITCH_LOW   (1 << 2)
+#define WARN_REASON_ROLL_HIGH   (1 << 3)
+#define WARN_REASON_ROLL_LOW    (1 << 4)
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -70,6 +79,7 @@ osThreadId TaskMonitorHandle;
 osMailQId myQueue01Handle;
 osMutexId myMutex01Handle;
 osSemaphoreId myBinarySem01Handle;
+osThreadId TaskTelemetryHandle;
 /* USER CODE BEGIN PV */
 
 /* USER CODE END PV */
@@ -86,6 +96,7 @@ void MPU6050_data(void const * argument);
 void UART_data(void const * argument);
 void Warning_task(void const * argument);
 void Monitor_task(void const * argument);
+void Telemetry_task(void const * argument);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -116,6 +127,16 @@ volatile uint32_t hbAlert = 0;
 
 volatile uint32_t warnCount = 0;
 volatile uint32_t lastAlertTick = 0;
+volatile uint8_t latestWarnReason = WARN_REASON_NONE;
+
+volatile float latestTemp = 0.0f;
+volatile float latestHum = 0.0f;
+volatile float latestPitch = 0.0f;
+volatile float latestRoll = 0.0f;
+volatile uint8_t latestWarning = 0;
+
+volatile uint8_t dht11DataOk = 0;
+volatile uint8_t mpu6050DataOk = 0;
 
 /* USER CODE END 0 */
 
@@ -191,24 +212,26 @@ int main(void)
 
   /* Create the thread(s) */
   /* definition and creation of TaskDHT11 */
-  osThreadDef(TaskDHT11, DHT11_data, 0, 1, 128);
+  osThreadDef(TaskDHT11, DHT11_data, osPriorityNormal, 1, 128);
   TaskDHT11Handle = osThreadCreate(osThread(TaskDHT11), NULL);
 
   /* definition and creation of TaskMPU6050 */
-  osThreadDef(TaskMPU6050, MPU6050_data, 2, 1, 128);
+  osThreadDef(TaskMPU6050, MPU6050_data, osPriorityHigh, 1, 128);
   TaskMPU6050Handle = osThreadCreate(osThread(TaskMPU6050), NULL);
 
   /* definition and creation of TaskUART */
-  osThreadDef(TaskUART, UART_data, 1, 1, 258);
+  osThreadDef(TaskUART, UART_data, osPriorityAboveNormal, 1, 258);
   TaskUARTHandle = osThreadCreate(osThread(TaskUART), NULL);
 
   /* definition and creation of TaskWarning */
-  osThreadDef(TaskWarning, Warning_task, 3, 1, 128);
+  osThreadDef(TaskWarning, Warning_task, osPriorityRealtime, 1, 128);
   TaskWarningHandle = osThreadCreate(osThread(TaskWarning), NULL);
-	
-	osThreadDef(TaskMonitor, Monitor_task, 0, 1, 256);
+
+	osThreadDef(TaskMonitor, Monitor_task, osPriorityNormal, 1, 256);
   TaskMonitorHandle = osThreadCreate(osThread(TaskMonitor), NULL);
 
+  osThreadDef(TaskTelemetry, Telemetry_task, osPriorityNormal, 1, 256);
+  TaskTelemetryHandle = osThreadCreate(osThread(TaskTelemetry), NULL);
 
   /* USER CODE BEGIN RTOS_THREADS */
 	systemEventGroupHandle = xEventGroupCreate();
@@ -449,14 +472,14 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1|GPIO_PIN_5, GPIO_PIN_RESET);
-
+  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1|GPIO_PIN_5|GPIO_PIN_7, GPIO_PIN_RESET);
   /*Configure GPIO pins : PA1 PA5 */
-  GPIO_InitStruct.Pin = GPIO_PIN_1|GPIO_PIN_5;
+  GPIO_InitStruct.Pin = GPIO_PIN_1|GPIO_PIN_5|GPIO_PIN_7;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
 
   /*Configure GPIO pin : PA2 */
   GPIO_InitStruct.Pin = GPIO_PIN_2;
@@ -482,41 +505,56 @@ static void MX_GPIO_Init(void)
 /* USER CODE END Header_DHT11_data */
 void DHT11_data(void const * argument)
 {
-  /* USER CODE BEGIN 5 */
-	SensorData_t *data;
-  /* Infinite loop */
-  while(1)
-  {
-		vTaskSuspendAll();
-		DHT11_Handle();
-		xTaskResumeAll();
-		hbDHT11=(uint32_t)xTaskGetTickCount();
-		
-		if(CheckSum == (int_Hum + float_Hum + int_Tem + float_Tem))
-		{
-			xEventGroupSetBits(systemEventGroupHandle,EVT_DHT11_OK);
-			xEventGroupClearBits(systemEventGroupHandle,EVT_DHT11_ERROR);
-			
-			data = osMailAlloc(myQueue01Handle,100);
-			 if(data != NULL){
-				data->type = SENSOR_DHT11;
-				data->temp=int_Tem + float_Tem/10.0f;
-				data->hum=int_Hum + float_Hum/10.0f;
-				data->pitch = 0;
-				data->roll = 0;
-				osMailPut(myQueue01Handle,data);
-			 }
-			 else {
-			 xEventGroupSetBits(systemEventGroupHandle, EVT_QUEUE_ERROR);
-			 }
-		}
-		else{
-		xEventGroupSetBits(systemEventGroupHandle,EVT_DHT11_ERROR);
-		}
-			 
-    osDelay(1000);
-  }
-  /* USER CODE END 5 */
+    SensorData_t *data;
+    uint8_t dhtOk;
+    uint8_t checksumCalc;
+
+    while(1)
+    {
+        vTaskSuspendAll();
+        dhtOk = DHT11_Handle();
+        xTaskResumeAll();
+
+        hbDHT11 = (uint32_t)xTaskGetTickCount();
+
+        checksumCalc = (uint8_t)(int_Hum + float_Hum + int_Tem + float_Tem);
+
+        if(dhtOk &&
+           (CheckSum == checksumCalc) &&
+           (int_Tem <= 50) &&
+           (int_Hum <= 100))
+        {
+            latestTemp = int_Tem + float_Tem / 10.0f;
+            latestHum  = int_Hum + float_Hum / 10.0f;
+            dht11DataOk = 1;
+
+            xEventGroupSetBits(systemEventGroupHandle, EVT_DHT11_OK);
+            xEventGroupClearBits(systemEventGroupHandle, EVT_DHT11_ERROR);
+
+            data = osMailAlloc(myQueue01Handle, 100);
+            if(data != NULL)
+            {
+                data->type = SENSOR_DHT11;
+                data->temp = latestTemp;
+                data->hum = latestHum;
+                data->pitch = 0;
+                data->roll = 0;
+                osMailPut(myQueue01Handle, data);
+            }
+            else
+            {
+                xEventGroupSetBits(systemEventGroupHandle, EVT_QUEUE_ERROR);
+            }
+        }
+        else
+        {
+            dht11DataOk = 0;
+            xEventGroupClearBits(systemEventGroupHandle, EVT_DHT11_OK);
+            xEventGroupSetBits(systemEventGroupHandle, EVT_DHT11_ERROR);
+        }
+
+        osDelay(1000);
+    }
 }
 
 /* USER CODE BEGIN Header_MPU6050_data */
@@ -528,35 +566,56 @@ void DHT11_data(void const * argument)
 /* USER CODE END Header_MPU6050_data */
 void MPU6050_data(void const * argument)
 {
-  /* USER CODE BEGIN MPU6050_data */
-	SensorData_t *data;
-  /* Infinite loop */
-  while(1)
-  {
-		hbMPU6050++;
-		MPU6050_ReadG();
-		MPU6050_ReadA();
-		filter(AX,AY,AZ,GX,GY,GZ);
-		
-		xEventGroupSetBits(systemEventGroupHandle,EVT_MPU6050_OK);
-		xEventGroupClearBits(systemEventGroupHandle,EVT_MPU6050_ERROR);
-		
-		data = osMailAlloc(myQueue01Handle,100);
-		if(data != NULL)
-			{
-				data->type = SENSOR_MPU6050;
-				data->pitch = pitch;
-				data->roll = roll;
-				data->temp = 0;
-				data->hum = 0;
-				osMailPut(myQueue01Handle,data);
-			}
-		else{
-		xEventGroupSetBits(systemEventGroupHandle,EVT_QUEUE_ERROR);
-		}
-    osDelay(20);
-  }
-  /* USER CODE END MPU6050_data */
+    SensorData_t *data;
+
+    while(1)
+    {
+        hbMPU6050++;
+
+        if(MPU6050_ReadG() && MPU6050_ReadA())
+        {
+            filter(AX, AY, AZ, GX, GY, GZ);
+
+            latestPitch = pitch;
+            latestRoll  = roll;
+            mpu6050DataOk = 1;
+
+            xEventGroupSetBits(systemEventGroupHandle, EVT_MPU6050_OK);
+            xEventGroupClearBits(systemEventGroupHandle, EVT_MPU6050_ERROR);
+
+            data = osMailAlloc(myQueue01Handle, 100);
+            if(data != NULL)
+            {
+                data->type = SENSOR_MPU6050;
+                data->pitch = latestPitch;
+                data->roll = latestRoll;
+                data->temp = 0;
+                data->hum = 0;
+                osMailPut(myQueue01Handle, data);
+            }
+            else
+            {
+                xEventGroupSetBits(systemEventGroupHandle, EVT_QUEUE_ERROR);
+            }
+        }
+        else
+        {
+            latestPitch = 0.0f;
+            latestRoll  = 0.0f;
+            mpu6050DataOk = 0;
+
+            xEventGroupClearBits(systemEventGroupHandle, EVT_MPU6050_OK);
+            xEventGroupSetBits(systemEventGroupHandle, EVT_MPU6050_ERROR);
+
+            HAL_I2C_DeInit(&hi2c1);
+            HAL_I2C_Init(&hi2c1);
+            MPU6050_Init();
+
+            osDelay(200);
+        }
+
+        osDelay(20);
+    }
 }
 
 /* USER CODE BEGIN Header_UART_data */
@@ -575,50 +634,68 @@ void MPU6050_data(void const * argument)
 void UART_data(void const * argument)
 {
   /* USER CODE BEGIN UART_data */
-  /* Infinite loop */
-	osEvent event;
-	SensorData_t *receiver;
-	SensorData_t LatestData = {0};
-	uint8_t warningActive = 0;
-	uint8_t systemReadyPrinted = 0;
+    osEvent event;
+    SensorData_t *receiver;
+    SensorData_t LatestData = {SENSOR_DHT11, 0, 0, 0, 0};
+    uint8_t warningActive = 0;
+    uint8_t systemReadyPrinted = 0;
 
-	xEventGroupSetBits(systemEventGroupHandle,EVT_UART_OK);
-  while(1)
-  {
-		hbLogger++;
-		event = osMailGet(myQueue01Handle,10);
-		if(event.status==osEventMail)
-		{
-			receiver=event.value.p;
-			if(receiver->type == SENSOR_DHT11){
-				LatestData.temp = receiver->temp;
-				LatestData.hum = receiver->hum;
-			}
-			else if(receiver->type == SENSOR_MPU6050){
-				LatestData.pitch = receiver->pitch;
-				LatestData.roll = receiver->roll;
-			}
-			osMailFree(myQueue01Handle, receiver);
-		}
-		eventA = xEventGroupGetBits(systemEventGroupHandle);
+    xEventGroupSetBits(systemEventGroupHandle, EVT_UART_OK);
 
-	if(systemReadyPrinted==0){
-		if((eventA & EVT_DHT11_OK) && (eventA & EVT_MPU6050_OK) && (eventA & EVT_UART_OK) && (eventA & EVT_WARNING_OK)){
-		xEventGroupSetBits(systemEventGroupHandle,EVT_SYSTEM_READY);
-			mPrint("SYSTEM READY\r\n");
-			mPrint("DHT11 OK\r\n");
-      mPrint("MPU6050 OK\r\n");
-      mPrint("UART TASK OK\r\n");
-      mPrint("WARNING TASK OK\r\n");
+    while(1)
+    {
+        hbLogger++;
 
-      systemReadyPrinted = 1;
-		}
-	
-	}
-	 if(eventA & EVT_DHT11_ERROR)
+        event = osMailGet(myQueue01Handle, 10);
+        if(event.status == osEventMail)
+        {
+            receiver = event.value.p;
+
+            if(receiver->type == SENSOR_DHT11)
+            {
+                LatestData.temp = receiver->temp;
+                LatestData.hum  = receiver->hum;
+            }
+            else if(receiver->type == SENSOR_MPU6050)
+            {
+                LatestData.pitch = receiver->pitch;
+                LatestData.roll  = receiver->roll;
+            }
+
+            osMailFree(myQueue01Handle, receiver);
+        }
+
+        eventA = xEventGroupGetBits(systemEventGroupHandle);
+
+        if(systemReadyPrinted == 0)
+        {
+            if((eventA & EVT_DHT11_OK) &&
+               (eventA & EVT_MPU6050_OK) &&
+               (eventA & EVT_UART_OK) &&
+               (eventA & EVT_WARNING_OK))
+            {
+                xEventGroupSetBits(systemEventGroupHandle, EVT_SYSTEM_READY);
+
+                mPrint("SYSTEM READY\r\n");
+                mPrint("DHT11 OK\r\n");
+                mPrint("MPU6050 OK\r\n");
+                mPrint("UART TASK OK\r\n");
+                mPrint("WARNING TASK OK\r\n");
+
+                systemReadyPrinted = 1;
+            }
+        }
+
+        if(eventA & EVT_DHT11_ERROR)
         {
             mPrint("ERROR: DHT11 READ/CHECKSUM ERROR\r\n");
             xEventGroupClearBits(systemEventGroupHandle, EVT_DHT11_ERROR);
+        }
+
+        if(eventA & EVT_MPU6050_ERROR)
+        {
+            mPrint("ERROR: MPU6050 I2C READ ERROR\r\n");
+            xEventGroupClearBits(systemEventGroupHandle, EVT_MPU6050_ERROR);
         }
 
         if(eventA & EVT_QUEUE_ERROR)
@@ -627,29 +704,58 @@ void UART_data(void const * argument)
             xEventGroupClearBits(systemEventGroupHandle, EVT_QUEUE_ERROR);
         }
 
-uint8_t warningOnCondition =
-      ((LatestData.temp >= TEMP_LIMIT_ON) ||
-      (LatestData.pitch >= TILT_LIMIT_ON) ||
-      (LatestData.pitch <= -TILT_LIMIT_ON) ||
-      (LatestData.roll  >= TILT_LIMIT_ON) ||
-      (LatestData.roll  <= -TILT_LIMIT_ON));
+        uint8_t warningOnCondition =
+            ((LatestData.temp >= TEMP_LIMIT_ON) ||
+             (LatestData.pitch >= TILT_LIMIT_ON) ||
+             (LatestData.pitch <= -TILT_LIMIT_ON) ||
+             (LatestData.roll  >= TILT_LIMIT_ON) ||
+             (LatestData.roll  <= -TILT_LIMIT_ON));
 
-uint8_t warningOffCondition =
-      ((LatestData.temp <= TEMP_LIMIT_OFF) &&
-      (LatestData.pitch <= TILT_LIMIT_OFF) &&
-      (LatestData.pitch >= -TILT_LIMIT_OFF) &&
-      (LatestData.roll  <= TILT_LIMIT_OFF) &&
-      (LatestData.roll  >= -TILT_LIMIT_OFF));
-if(warningActive == 0 && warningOnCondition)
+        uint8_t warningOffCondition =
+            ((LatestData.temp <= TEMP_LIMIT_OFF) &&
+             (LatestData.pitch <= TILT_LIMIT_OFF) &&
+             (LatestData.pitch >= -TILT_LIMIT_OFF) &&
+             (LatestData.roll  <= TILT_LIMIT_OFF) &&
+             (LatestData.roll  >= -TILT_LIMIT_OFF));
+
+        if(warningActive == 0 && warningOnCondition)
         {
             warningActive = 1;
-					
-						warnCount++;
-						lastAlertTick = (uint32_t)xTaskGetTickCount();
-		
+
+            latestWarnReason = WARN_REASON_NONE;
+
+            if(LatestData.temp >= TEMP_LIMIT_ON)
+            {
+                latestWarnReason |= WARN_REASON_TEMP_HIGH;
+            }
+
+            if(LatestData.pitch >= TILT_LIMIT_ON)
+            {
+                latestWarnReason |= WARN_REASON_PITCH_HIGH;
+            }
+
+            if(LatestData.pitch <= -TILT_LIMIT_ON)
+            {
+                latestWarnReason |= WARN_REASON_PITCH_LOW;
+            }
+
+            if(LatestData.roll >= TILT_LIMIT_ON)
+            {
+                latestWarnReason |= WARN_REASON_ROLL_HIGH;
+            }
+
+            if(LatestData.roll <= -TILT_LIMIT_ON)
+            {
+                latestWarnReason |= WARN_REASON_ROLL_LOW;
+            }
+
+            warnCount++;
+            lastAlertTick = (uint32_t)xTaskGetTickCount();
+
             xEventGroupSetBits(systemEventGroupHandle, EVT_WARNING_ACTIVE);
 
             mPrint("WARNING ACTIVE\r\n");
+            mPrint("Reason code = %u\r\n", latestWarnReason);
             mPrint("Temp = %f   Hum = %f\r\n", LatestData.temp, LatestData.hum);
             mPrint("Pitch = %f   Roll = %f\r\n", LatestData.pitch, LatestData.roll);
 
@@ -667,6 +773,7 @@ if(warningActive == 0 && warningOnCondition)
         else if(warningActive == 1 && warningOffCondition)
         {
             warningActive = 0;
+            latestWarnReason = WARN_REASON_NONE;
 
             xEventGroupClearBits(systemEventGroupHandle, EVT_WARNING_ACTIVE);
 
@@ -674,8 +781,9 @@ if(warningActive == 0 && warningOnCondition)
             mPrint("System OK\r\n");
         }
     }
+  /* USER CODE END UART_data */
 }
-	
+
 
   /* USER CODE END UART_data */
 
@@ -686,11 +794,17 @@ if(warningActive == 0 && warningOnCondition)
 * @retval None
 */
 /* USER CODE END Header_Warning_task */
+#define BUZZER_ON()   HAL_GPIO_WritePin(GPIOA, GPIO_PIN_7, GPIO_PIN_RESET)
+#define BUZZER_OFF()  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_7, GPIO_PIN_SET)
+#define LED_ON()   HAL_GPIO_WritePin(GPIOA, GPIO_PIN_5, GPIO_PIN_SET)
+#define LED_OFF()  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_5, GPIO_PIN_RESET)
+
 void Warning_task(void const * argument)
 {
   /* USER CODE BEGIN Warning_task */
 	xEventGroupSetBits(systemEventGroupHandle,EVT_WARNING_OK);
-	HAL_GPIO_WritePin(GPIOA,GPIO_PIN_5,GPIO_PIN_SET);
+	BUZZER_OFF();
+	LED_OFF();
   /* Infinite loop */
   while(1)
   {
@@ -698,10 +812,15 @@ void Warning_task(void const * argument)
     if(osSemaphoreWait(myBinarySem01Handle, 1000) == osOK)
         {
 					xEventGroupSetBits(systemEventGroupHandle,EVT_WARNING_ACTIVE);
-          for(int i=0;i<10;i++){  
-					HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_5);
-            osDelay(100);
-						}
+          for(int i = 0; i < 10; i++)
+      {
+        BUZZER_ON();
+				LED_ON();
+        osDelay(100);
+        BUZZER_OFF();
+				LED_OFF();
+        osDelay(100);
+      }
         }
 
   }
@@ -837,6 +956,29 @@ void Monitor_task(void const * argument)
     }
 
   }
+
+
+
+void Telemetry_task(void const * argument)
+{
+    while(1)
+    {
+        mPrint("DATA:{\"temp\":%.1f,\"hum\":%.1f,\"pitch\":%.2f,\"roll\":%.2f,"
+               "\"warn\":%lu,\"tick\":%lu,\"reason\":%u,"
+               "\"dht11_data_ok\":%u,\"mpu6050_data_ok\":%u}\r\n",
+               latestTemp,
+               latestHum,
+               latestPitch,
+               latestRoll,
+               (unsigned long)warnCount,
+               (unsigned long)osKernelSysTick(),
+               latestWarnReason,
+               dht11DataOk,
+               mpu6050DataOk);
+
+        osDelay(1000);
+    }
+}
   /* USER CODE END Monitor_task */
 
 /**

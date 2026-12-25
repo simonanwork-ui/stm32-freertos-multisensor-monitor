@@ -8,8 +8,8 @@ extern float AX,AY,AZ,GX,GY,GZ;
 extern int16_t ax,ay,az,gx,gy,gz;
 extern float pitch, roll;
 #define ADD 0xD0 //0x68<<1
-void MPU6050_Init(void);
-void MPU6050_ReadG(void);
-void MPU6050_ReadA(void);
+uint8_t MPU6050_Init(void);
+uint8_t MPU6050_ReadG(void);
+uint8_t MPU6050_ReadA(void);
 void filter(float AX, float AY, float AZ, float GX, float GY, float GZ);
 #endif

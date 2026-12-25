@@ -1,13 +1,29 @@
 #include "UART.h"
+#include "cmsis_os.h"
 
-void mPrint(const char*fomart,...){
-	char buff[40];
-	for(uint8_t i=0;i<40;i++){
-	buff[i]=0;
-	}
-	va_list args;
-	va_start(args, fomart);
-	vsnprintf(buff, sizeof(buff), fomart, args);
-	va_end(args);
-	HAL_UART_Transmit(&huart1,( uint8_t*)buff,strlen(buff),1000);
+extern osMutexId myMutex01Handle;
+
+/* Task context only. Serialize complete lines from logger, monitor and telemetry. */
+void mPrint(const char *format, ...)
+{
+    char buff[256];
+    va_list args;
+    int length;
+
+    if (myMutex01Handle == NULL ||
+        osMutexWait(myMutex01Handle, osWaitForever) != osOK)
+    {
+        return;
+    }
+
+    va_start(args, format);
+    length = vsnprintf(buff, sizeof(buff), format, args);
+    va_end(args);
+
+    if (length > 0 && (size_t)length < sizeof(buff))
+    {
+        HAL_UART_Transmit(&huart1, (uint8_t *)buff, (uint16_t)length, 1000);
+    }
+    /* Drop an oversized line instead of transmitting truncated JSON. */
+    osMutexRelease(myMutex01Handle);
 }

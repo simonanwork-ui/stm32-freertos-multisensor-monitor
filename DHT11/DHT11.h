@@ -11,8 +11,9 @@ extern uint8_t float_Hum;
 extern uint8_t CheckSum;
 void delay_us(uint16_t time_us);
 void delay_ms(uint16_t time_ms);
- void setToOutput();
- void setToInput();
- void DHT11_Start();
- void DHT11_Handle();
+ void setToOutput(void);
+ void setToInput(void);
+uint8_t DHT11_Start(void);
+uint8_t DHT11_Read_byte(uint8_t *res);
+uint8_t DHT11_Handle(void);
 #endif

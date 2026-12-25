@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STM32 FreeRTOS Dashboard</title>
+  <style>
+    :root {
+      --bg: #f3f4f6;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --line: #e5e7eb;
+      --shadow: 0 6px 18px rgba(15, 23, 42, 0.10);
+      --ok: #008000;
+      --err: #ff0000;
+      --warn: #b45309;
+      --blue: #3b82f6;
+      --pink: #fb7185;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 32px;
+      line-height: 1.15;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 16px;
+    }
+
+    .dashboard {
+      display: grid;
+      grid-template-columns: 1.05fr 1.05fr 1fr 1.32fr 1.05fr;
+      grid-template-rows: 144px 144px auto auto;
+      gap: 14px;
+      margin-top: 24px;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      padding: 18px 20px;
+      min-width: 0;
+    }
+
+    .label {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.35;
+    }
+
+    .value {
+      margin-top: 8px;
+      font-size: 24px;
+      line-height: 1.1;
+      font-weight: 800;
+    }
+
+    .unit {
+      font-size: 14px;
+      font-weight: 700;
+      margin-left: 3px;
+    }
+
+    .temp-card { grid-column: 1; grid-row: 1; }
+    .hum-card { grid-column: 2; grid-row: 1; }
+    .pitch-card { grid-column: 1; grid-row: 2; }
+    .roll-card { grid-column: 2; grid-row: 2; }
+    .warning-card { grid-column: 3; grid-row: 1 / span 2; overflow: auto; }
+    .monitor-card { grid-column: 4; grid-row: 1 / span 2; overflow: auto; }
+    .status-card { grid-column: 5; grid-row: 1 / span 2; }
+    .chart-th { grid-column: 1 / span 2; grid-row: 3; }
+    .chart-pr { grid-column: 3 / span 3; grid-row: 3; }
+    .raw-card { grid-column: 1 / span 5; grid-row: 4; display: none; }
+
+    .warning-count {
+      font-size: 48px;
+      line-height: 1;
+      font-weight: 800;
+      margin-top: 6px;
+    }
+
+    .history-title {
+      margin-top: 26px;
+    }
+
+    #warningHistory {
+      margin: 10px 0 0 18px;
+      padding: 0;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    #warningHistory li {
+      margin-bottom: 3px;
+    }
+
+    .monitor-title {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .heap-value {
+      margin-top: 8px;
+      font-size: 24px;
+      line-height: 1.1;
+      font-weight: 800;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 18px;
+      font-size: 14px;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--line);
+      padding: 6px 4px;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    td.num, th.num {
+      text-align: center;
+    }
+
+    .ok {
+      color: var(--ok);
+      font-weight: 800;
+    }
+
+    .err {
+      color: var(--err);
+      font-weight: 800;
+    }
+
+    .dash {
+      color: var(--muted);
+    }
+
+    .status-block {
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .status-block:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .status-value {
+      margin-top: 8px;
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .time-value {
+      margin-top: 8px;
+      font-size: 30px;
+      line-height: 1;
+      font-weight: 800;
+    }
+
+    .date-value {
+      margin-top: 8px;
+      font-size: 16px;
+      color: #1f2937;
+    }
+
+    .chart-title {
+      text-align: center;
+      font-size: 20px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .legend {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 18px;
+      margin-bottom: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .legend span::before {
+      content: "";
+      display: inline-block;
+      width: 12px;
+      height: 8px;
+      margin-right: 6px;
+      border: 2px solid currentColor;
+      vertical-align: -1px;
+      background: rgba(255, 255, 255, 0.35);
+    }
+
+    .legend .blue { color: var(--blue); }
+    .legend .pink { color: var(--pink); }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 240px;
+    }
+
+    .raw-title {
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 12px;
+      color: #111827;
+    }
+
+    @media (max-width: 1300px) {
+      .dashboard {
+        grid-template-columns: repeat(4, 1fr);
+      }
+
+      .status-card { grid-column: 4; grid-row: 1 / span 2; }
+      .monitor-card { grid-column: 1 / span 2; grid-row: 3; }
+      .chart-th { grid-column: 1 / span 2; grid-row: 4; }
+      .chart-pr { grid-column: 3 / span 2; grid-row: 4; }
+      .raw-card { grid-column: 1 / span 4; grid-row: 5; }
+    }
+
+    @media (max-width: 900px) {
+      body {
+        padding: 12px;
+      }
+
+      .dashboard {
+        display: block;
+      }
+
+      .card {
+        margin-bottom: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>STM32 FreeRTOS Dashboard</h1>
+  <div class="subtitle">Realtime telemetry from STM32 tasks via UART gateway</div>
+
+  <main class="dashboard">
+    <section class="card temp-card">
+      <div class="label">Temperature</div>
+      <div class="value"><span id="tempValue">0.0</span><span class="unit">°C</span></div>
+    </section>
+
+    <section class="card hum-card">
+      <div class="label">Humidity</div>
+      <div class="value"><span id="humValue">0.0</span><span class="unit">%</span></div>
+    </section>
+
+    <section class="card pitch-card">
+      <div class="label">Pitch</div>
+      <div class="value"><span id="pitchValue">0</span><span class="unit">°</span></div>
+    </section>
+
+    <section class="card roll-card">
+      <div class="label">Roll</div>
+      <div class="value"><span id="rollValue">0</span><span class="unit">°</span></div>
+    </section>
+
+    <section class="card warning-card">
+      <div class="label">Warning Count</div>
+      <div class="warning-count" id="warnCount">0</div>
+      <div class="label history-title">Thời gian xảy ra sự cố:</div>
+      <ul id="warningHistory"></ul>
+    </section>
+
+    <section class="card monitor-card">
+      <div class="monitor-title">FreeRTOS Monitor</div>
+      <div class="monitor-title">Heap Free</div>
+      <div class="heap-value"><span id="heapFree">0</span> <span class="unit">bytes</span></div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Task</th>
+            <th class="num">StackLeft</th>
+            <th class="num">Task</th>
+            <th class="num">Data</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>DHT11</td>
+            <td class="num" id="dhtStack">-</td>
+            <td class="num" id="dhtTask">-</td>
+            <td class="num" id="dhtData">-</td>
+          </tr>
+          <tr>
+            <td>MPU6050</td>
+            <td class="num" id="mpuStack">-</td>
+            <td class="num" id="mpuTask">-</td>
+            <td class="num" id="mpuData">-</td>
+          </tr>
+          <tr>
+            <td>UART</td>
+            <td class="num" id="loggerStack">-</td>
+            <td class="num" id="loggerTask">-</td>
+            <td class="num">-</td>
+          </tr>
+          <tr>
+            <td>Warning</td>
+            <td class="num" id="alertStack">-</td>
+            <td class="num" id="alertTask">-</td>
+            <td class="num">-</td>
+          </tr>
+          <tr>
+            <td>Monitor</td>
+            <td class="num" id="monitorStack">-</td>
+            <td class="num" id="monitorTask">-</td>
+            <td class="num">-</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card status-card">
+      <div class="status-block">
+        <div class="label">STM32 Tick</div>
+        <div class="status-value" id="stm32Tick">0</div>
+      </div>
+      <div class="status-block">
+        <div class="label">Gateway Status</div>
+        <div class="status-value" id="gatewayStatus">waiting</div>
+      </div>
+      <div class="status-block">
+        <div class="label">PC Time</div>
+        <div class="time-value" id="pcTime">--:--:--</div>
+        <div class="date-value" id="pcDate">--/--/----</div>
+      </div>
+    </section>
+
+    <section class="card chart-th">
+      <div class="chart-title">Temperature / Humidity</div>
+      <div class="legend"><span class="blue">Temperature</span><span class="pink">Humidity</span></div>
+      <canvas id="chartTH" width="800" height="240"></canvas>
+    </section>
+
+    <section class="card chart-pr">
+      <div class="chart-title">Pitch / Roll</div>
+      <div class="legend"><span class="blue">Pitch</span><span class="pink">Roll</span></div>
+      <canvas id="chartPR" width="900" height="240"></canvas>
+    </section>
+
+    <section class="card raw-card" id="rawCard">
+      <div class="raw-title">Last payload</div>
+      <pre id="rawPayload"></pre>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    /*
+      Endpoint mặc định. Chỉ cần server.py trả JSON từ 1 trong các route này.
+      Dữ liệu STM32 khuyến nghị:
+      DATA:{"temp":29.0,"hum":40.0,"pitch":0.81,"roll":6.39,
+            "warn":1,"tick":12345,"reason":8,
+            "dht11_data_ok":1,"mpu6050_data_ok":1,
+            "heap":4040,
+            "dht_stack":88,"mpu_stack":62,"logger_stack":160,
+            "alert_stack":94,"monitor_stack":154,
+            "dht_alive":"OK","mpu_alive":"OK",
+            "logger_alive":"OK","alert_alive":"OK","monitor_alive":"OK"}
+    */
+    const DATA_ENDPOINTS = ["/data", "/api/data", "/latest", "/telemetry", "/status"];
+    const POLL_MS = 500;
+    const HISTORY_LIMIT = 10;
+    const MAX_POINTS = 60;
+
+    const TEMP_LIMIT_ON = 40.0;
+    const TILT_LIMIT_ON = 35.0;
+
+    let activeEndpoint = null;
+    let lastPayloadAt = 0;
+    let lastStm32Tick = null;
+    let lastWarnCount = 0;
+    let warningHistory = [];
+
+    const series = {
+      labels: [],
+      temp: [],
+      hum: [],
+      pitch: [],
+      roll: []
+    };
+
+    function $(id) {
+      return document.getElementById(id);
+    }
+
+    function setText(id, value) {
+      const el = $(id);
+      if (el) el.textContent = value;
+    }
+
+    function toNumber(value, fallback = 0) {
+      const n = Number(value);
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    function firstDefined(...values) {
+      for (const value of values) {
+        if (value !== undefined && value !== null && value !== "") return value;
+      }
+      return undefined;
+    }
+
+    function normalizePayload(raw) {
+      if (!raw) return null;
+
+      if (typeof raw === "string") {
+        const trimmed = raw.trim();
+        const jsonStart = trimmed.indexOf("{");
+        if (jsonStart >= 0) {
+          try {
+            return JSON.parse(trimmed.slice(jsonStart));
+          } catch (_) {
+            return null;
+          }
+        }
+        return null;
+      }
+
+      if (Array.isArray(raw)) {
+        return raw.length ? normalizePayload(raw[raw.length - 1]) : null;
+      }
+
+      if (typeof raw === "object") {
+        if (raw.data && typeof raw.data === "object") return normalizePayload(raw.data);
+        if (raw.telemetry && typeof raw.telemetry === "object") return normalizePayload(raw.telemetry);
+        if (raw.latest && typeof raw.latest === "object") return normalizePayload(raw.latest);
+        return raw;
+      }
+
+      return null;
+    }
+
+    function normalizeStatus(value) {
+      if (value === undefined || value === null || value === "") return "-";
+      if (typeof value === "boolean") return value ? "OK" : "ERROR";
+      if (typeof value === "number") return value ? "OK" : "ERROR";
+
+      const s = String(value).trim().toUpperCase();
+      if (["1", "TRUE", "OK", "ALIVE", "RUNNING"].includes(s)) return "OK";
+      if (["0", "FALSE", "ERROR", "ERR", "FAIL", "FAILED", "STUCK", "DEAD"].includes(s)) return s === "STUCK" ? "STUCK" : "ERROR";
+      if (s === "-") return "-";
+      return s;
+    }
+
+    function setStatus(id, value) {
+      const el = $(id);
+      if (!el) return;
+
+      const status = normalizeStatus(value);
+      el.textContent = status;
+      el.classList.remove("ok", "err", "dash");
+
+      if (status === "OK") el.classList.add("ok");
+      else if (status === "-" || status === "") el.classList.add("dash");
+      else el.classList.add("err");
+    }
+
+    function getTaskObject(data, names) {
+      const sources = [
+        data.tasks,
+        data.task,
+        data.monitor && data.monitor.tasks,
+        data.monitor && data.monitor.task,
+        data.rtos && data.rtos.tasks,
+        data.rtos && data.rtos.task,
+        data.freertos && data.freertos.tasks
+      ];
+
+      const wanted = names.map(n => String(n).trim().toLowerCase());
+
+      for (const source of sources) {
+        if (!source) continue;
+
+        /* Case 1: tasks is an object: { DHT11:{...}, MPU6050:{...} } */
+        if (!Array.isArray(source) && typeof source === "object") {
+          for (const [key, value] of Object.entries(source)) {
+            const keyLower = String(key).trim().toLowerCase();
+            if (wanted.includes(keyLower)) return value;
+
+            if (value && typeof value === "object") {
+              const rowName = firstDefined(value.name, value.task, value.Task, value.title, value.id);
+              if (rowName && wanted.includes(String(rowName).trim().toLowerCase())) return value;
+            }
+          }
+        }
+
+        /* Case 2: tasks is an array: [{name:'DHT11', stackLeft:88, alive:'OK'}, ...] */
+        if (Array.isArray(source)) {
+          for (const value of source) {
+            if (!value || typeof value !== "object") continue;
+            const rowName = firstDefined(value.name, value.task, value.Task, value.title, value.id);
+            if (rowName && wanted.includes(String(rowName).trim().toLowerCase())) return value;
+          }
+        }
+      }
+
+      return null;
+    }
+
+    function getTaskField(task, ...keys) {
+      if (!task || typeof task !== "object") return undefined;
+      for (const key of keys) {
+        if (task[key] !== undefined && task[key] !== null && task[key] !== "") return task[key];
+      }
+      return undefined;
+    }
+
+    function decodeWarningReason(code, data) {
+      if (typeof data.reason_text === "string" && data.reason_text.trim()) return data.reason_text.trim();
+      if (typeof data.warn_reason_text === "string" && data.warn_reason_text.trim()) return data.warn_reason_text.trim();
+      if (typeof data.alert_reason === "string" && data.alert_reason.trim()) return data.alert_reason.trim();
+
+      const reasons = [];
+      const reasonCode = toNumber(code, 0);
+
+      if (reasonCode & 1) reasons.push("Nhiệt độ vượt ngưỡng");
+      if (reasonCode & 2) reasons.push("Pitch vượt ngưỡng");
+      if (reasonCode & 4) reasons.push("Pitch vượt ngưỡng");
+      if (reasonCode & 8) reasons.push("Roll vượt ngưỡng");
+      if (reasonCode & 16) reasons.push("Roll vượt ngưỡng");
+
+      /* Fallback khi STM32 chưa gửi reason hoặc reason = 0. */
+      if (reasons.length === 0 && data) {
+        const temp = toNumber(firstDefined(data.temp, data.temperature), 0);
+        const pitch = toNumber(data.pitch, 0);
+        const roll = toNumber(data.roll, 0);
+
+        if (temp >= TEMP_LIMIT_ON) reasons.push("Nhiệt độ vượt ngưỡng");
+        if (pitch >= TILT_LIMIT_ON) reasons.push("Pitch vượt ngưỡng");
+        if (pitch <= -TILT_LIMIT_ON) reasons.push("Pitch vượt ngưỡng");
+        if (roll >= TILT_LIMIT_ON) reasons.push("Roll vượt ngưỡng");
+        if (roll <= -TILT_LIMIT_ON) reasons.push("Roll vượt ngưỡng");
+      }
+
+      return reasons.length ? reasons.join(", ") : "Không xác định";
+    }
+
+    function renderWarningHistory() {
+      const list = $("warningHistory");
+      if (!list) return;
+
+      list.innerHTML = "";
+      for (const item of warningHistory) {
+        const li = document.createElement("li");
+        li.textContent = `${item.time} - ${item.reason}`;
+        list.appendChild(li);
+      }
+    }
+
+    function updateWarningSection(data) {
+      const currentTick = toNumber(firstDefined(data.tick, data.stm32_tick, data.tick_ms), 0);
+      const currentWarn = toNumber(firstDefined(data.warn, data.warnCount, data.warning_count), 0);
+      const currentReason = firstDefined(data.reason, data.warn_reason, data.alert_reason_code, 0);
+
+      const resetDetected =
+        lastStm32Tick !== null &&
+        ((currentTick + 1000 < lastStm32Tick) || currentWarn < lastWarnCount);
+
+      if (resetDetected) {
+        warningHistory = [];
+        lastWarnCount = 0;
+        renderWarningHistory();
+      }
+
+      if (currentWarn > lastWarnCount) {
+        warningHistory.unshift({
+          time: new Date().toLocaleString("vi-VN"),
+          reason: decodeWarningReason(currentReason, data)
+        });
+
+        warningHistory = warningHistory.slice(0, HISTORY_LIMIT);
+        renderWarningHistory();
+      }
+
+      lastStm32Tick = currentTick;
+      lastWarnCount = currentWarn;
+      setText("warnCount", currentWarn);
+    }
+
+    function updateMonitor(data) {
+      const dhtTask = getTaskObject(data, ["DHT11", "dht11", "TaskDHT11"]);
+      const mpuTask = getTaskObject(data, ["MPU6050", "mpu6050", "TaskMPU6050"]);
+      const loggerTask = getTaskObject(data, ["Logger", "logger", "UART", "TaskUART"]);
+      const alertTask = getTaskObject(data, ["Alert", "alert", "Warning", "TaskWarning"]);
+      const monitorTask = getTaskObject(data, ["Monitor", "monitor", "TaskMonitor"]);
+
+      const heap = firstDefined(
+        data.heap,
+        data.heap_free,
+        data.heapFree,
+        data.heap_free_bytes,
+        data.monitor && data.monitor.heap,
+        data.monitor && data.monitor.heap_free
+      );
+
+      setText("heapFree", heap !== undefined ? toNumber(heap, 0) : 0);
+
+      setText("dhtStack", firstDefined(
+        data.dht_stack, data.dht11_stack, data.dhtStack, data.dht11Stack,
+        data.dht_stack_left, data.dht11_stack_left, data.dhtStackLeft, data.dht11StackLeft,
+        data.stack_dht, data.stack_dht11, data.StackDHT11,
+        getTaskField(dhtTask, "stack", "stackLeft", "StackLeft", "stack_left", "Stack", "Stack left", "StackLeftWords"),
+        "-"
+      ));
+      setText("mpuStack", firstDefined(
+        data.mpu_stack, data.mpu6050_stack, data.mpuStack, data.mpu6050Stack,
+        data.mpu_stack_left, data.mpu6050_stack_left, data.mpuStackLeft, data.mpu6050StackLeft,
+        data.stack_mpu, data.stack_mpu6050, data.StackMPU6050,
+        getTaskField(mpuTask, "stack", "stackLeft", "StackLeft", "stack_left", "Stack", "Stack left", "StackLeftWords"),
+        "-"
+      ));
+      setText("loggerStack", firstDefined(data.logger_stack, data.uart_stack, data.loggerStack, data.uartStack, data.logger_stack_left, data.uart_stack_left, getTaskField(loggerTask, "stack", "stackLeft", "StackLeft", "stack_left", "Stack"), "-"));
+      setText("alertStack", firstDefined(data.alert_stack, data.warning_stack, data.alertStack, data.warningStack, data.alert_stack_left, data.warning_stack_left, getTaskField(alertTask, "stack", "stackLeft", "StackLeft", "stack_left", "Stack"), "-"));
+      setText("monitorStack", firstDefined(data.monitor_stack, data.monitorStack, data.monitor_stack_left, getTaskField(monitorTask, "stack", "stackLeft", "StackLeft", "stack_left", "Stack"), "-"));
+
+      setStatus("dhtTask", firstDefined(
+        data.dht_alive, data.dht11_alive, data.dht_task_alive, data.dht11_task_alive,
+        data.dht_task, data.dht11_task, data.task_dht11, data.TaskDHT11,
+        getTaskField(dhtTask, "alive", "task", "Task", "status", "state", "aliveStatus"),
+        "-"
+      ));
+      setStatus("mpuTask", firstDefined(
+        data.mpu_alive, data.mpu6050_alive, data.mpu_task_alive, data.mpu6050_task_alive,
+        data.mpu_task, data.mpu6050_task, data.task_mpu6050, data.TaskMPU6050,
+        getTaskField(mpuTask, "alive", "task", "Task", "status", "state", "aliveStatus"),
+        "-"
+      ));
+      setStatus("loggerTask", firstDefined(data.logger_alive, data.uart_alive, data.logger_task_alive, data.uart_task_alive, data.logger_task, data.uart_task, getTaskField(loggerTask, "alive", "task", "Task", "status", "state"), "-"));
+      setStatus("alertTask", firstDefined(data.alert_alive, data.warning_alive, data.alert_task_alive, data.warning_task_alive, data.alert_task, data.warning_task, getTaskField(alertTask, "alive", "task", "Task", "status", "state"), "-"));
+      setStatus("monitorTask", firstDefined(data.monitor_alive, data.monitor_task_alive, data.monitor_task, getTaskField(monitorTask, "alive", "task", "Task", "status", "state"), "-"));
+
+      setStatus("dhtData", firstDefined(data.dht11_data_ok, data.dht_data_ok, data.dht11_ok, data.dht_ok, getTaskField(dhtTask, "data", "dataOk"), "-"));
+      setStatus("mpuData", firstDefined(data.mpu6050_data_ok, data.mpu_data_ok, data.mpu6050_ok, data.mpu_ok, getTaskField(mpuTask, "data", "dataOk"), "-"));
+    }
+
+    function updateValueCards(data) {
+      const temp = toNumber(firstDefined(data.temp, data.temperature), 0);
+      const hum = toNumber(firstDefined(data.hum, data.humidity), 0);
+      const pitch = toNumber(data.pitch, 0);
+      const roll = toNumber(data.roll, 0);
+      const tick = toNumber(firstDefined(data.tick, data.stm32_tick, data.tick_ms), 0);
+
+      setText("tempValue", temp.toFixed(1));
+      setText("humValue", hum.toFixed(1));
+      setText("pitchValue", pitch.toFixed(2).replace(/\.00$/, ""));
+      setText("rollValue", roll.toFixed(2).replace(/\.00$/, ""));
+      setText("stm32Tick", tick);
+
+      pushSeries(temp, hum, pitch, roll);
+    }
+
+    function pushSeries(temp, hum, pitch, roll) {
+      const now = new Date();
+      const label = now.toLocaleTimeString("vi-VN", { hour12: false }) + "\n" + now.toLocaleDateString("vi-VN");
+
+      series.labels.push(label);
+      series.temp.push(temp);
+      series.hum.push(hum);
+      series.pitch.push(pitch);
+      series.roll.push(roll);
+
+      while (series.labels.length > MAX_POINTS) {
+        series.labels.shift();
+        series.temp.shift();
+        series.hum.shift();
+        series.pitch.shift();
+        series.roll.shift();
+      }
+
+      drawCharts();
+    }
+
+    function drawCharts() {
+      drawLineChart("chartTH", series.labels, [
+        { values: series.temp, color: getCss("--blue") },
+        { values: series.hum, color: getCss("--pink") }
+      ]);
+
+      drawLineChart("chartPR", series.labels, [
+        { values: series.pitch, color: getCss("--blue") },
+        { values: series.roll, color: getCss("--pink") }
+      ]);
+    }
+
+    function getCss(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    function drawLineChart(canvasId, labels, lines) {
+      const canvas = $(canvasId);
+      if (!canvas) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const width = Math.max(300, Math.floor(rect.width * dpr));
+      const height = Math.max(180, Math.floor(rect.height * dpr));
+
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, width, height);
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const w = width / dpr;
+      const h = height / dpr;
+      const left = 42;
+      const right = 20;
+      const top = 16;
+      const bottom = 40;
+      const plotW = w - left - right;
+      const plotH = h - top - bottom;
+
+      const allValues = [];
+      for (const line of lines) {
+        for (const v of line.values) {
+          if (Number.isFinite(v)) allValues.push(v);
+        }
+      }
+
+      let min = allValues.length ? Math.min(...allValues) : -1;
+      let max = allValues.length ? Math.max(...allValues) : 1;
+
+      if (min === max) {
+        min -= 1;
+        max += 1;
+      }
+
+      const pad = Math.max((max - min) * 0.15, 1);
+      min -= pad;
+      max += pad;
+
+      ctx.strokeStyle = "#e5e7eb";
+      ctx.lineWidth = 1;
+      ctx.fillStyle = "#64748b";
+      ctx.font = "11px Arial";
+
+      const grid = 6;
+      for (let i = 0; i <= grid; i++) {
+        const y = top + (plotH * i) / grid;
+        ctx.beginPath();
+        ctx.moveTo(left, y);
+        ctx.lineTo(left + plotW, y);
+        ctx.stroke();
+
+        const value = max - ((max - min) * i) / grid;
+        ctx.fillText(value.toFixed(1), 4, y + 4);
+      }
+
+      const count = labels.length;
+      const tickCount = Math.min(6, count);
+      if (tickCount > 0) {
+        for (let i = 0; i < tickCount; i++) {
+          const idx = tickCount === 1 ? 0 : Math.round((count - 1) * i / (tickCount - 1));
+          const x = left + (count <= 1 ? 0 : (plotW * idx) / (count - 1));
+          ctx.beginPath();
+          ctx.moveTo(x, top);
+          ctx.lineTo(x, top + plotH);
+          ctx.stroke();
+
+          const parts = String(labels[idx] || "").split("\n");
+          ctx.textAlign = "center";
+          ctx.fillText(parts[0] || "", x, top + plotH + 16);
+          ctx.fillText(parts[1] || "", x, top + plotH + 30);
+          ctx.textAlign = "left";
+        }
+      }
+
+      function mapX(i) {
+        return left + (count <= 1 ? 0 : (plotW * i) / (count - 1));
+      }
+
+      function mapY(v) {
+        return top + plotH - ((v - min) / (max - min)) * plotH;
+      }
+
+      for (const line of lines) {
+        ctx.strokeStyle = line.color;
+        ctx.fillStyle = line.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+
+        let started = false;
+        line.values.forEach((v, i) => {
+          if (!Number.isFinite(v)) return;
+          const x = mapX(i);
+          const y = mapY(v);
+          if (!started) {
+            ctx.moveTo(x, y);
+            started = true;
+          } else {
+            ctx.lineTo(x, y);
+          }
+        });
+        ctx.stroke();
+
+        line.values.forEach((v, i) => {
+          if (!Number.isFinite(v)) return;
+          ctx.beginPath();
+          ctx.arc(mapX(i), mapY(v), 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      ctx.restore();
+    }
+
+    async function fetchJson(endpoint) {
+      const response = await fetch(endpoint + (endpoint.includes("?") ? "&" : "?") + "_=" + Date.now(), {
+        cache: "no-store"
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+      const text = await response.text();
+      try {
+        return JSON.parse(text);
+      } catch (_) {
+        return text;
+      }
+    }
+
+    async function pollData() {
+      const endpoints = activeEndpoint ? [activeEndpoint, ...DATA_ENDPOINTS.filter(e => e !== activeEndpoint)] : DATA_ENDPOINTS;
+
+      for (const endpoint of endpoints) {
+        try {
+          const raw = await fetchJson(endpoint);
+          const data = normalizePayload(raw);
+          if (!data) continue;
+
+          activeEndpoint = endpoint;
+          lastPayloadAt = Date.now();
+          updateDashboard(data);
+          return;
+        } catch (_) {
+          /* Thử endpoint kế tiếp. */
+        }
+      }
+
+      if (Date.now() - lastPayloadAt > 3000) {
+        setGatewayStatus("offline");
+      }
+    }
+
+    function updateDashboard(data) {
+      setGatewayStatus("ok");
+      updateValueCards(data);
+      updateWarningSection(data);
+      updateMonitor(data);
+
+      const raw = $("rawPayload");
+      if (raw) raw.textContent = JSON.stringify(data, null, 2);
+    }
+
+    function setGatewayStatus(status) {
+      const el = $("gatewayStatus");
+      if (!el) return;
+      el.textContent = status;
+      el.classList.remove("ok", "err", "dash");
+      if (status === "ok") el.classList.add("ok");
+      else if (status === "waiting") el.classList.add("dash");
+      else el.classList.add("err");
+    }
+
+    function updatePcClock() {
+      const now = new Date();
+      setText("pcTime", now.toLocaleTimeString("vi-VN", { hour12: false }));
+      setText("pcDate", now.toLocaleDateString("vi-VN"));
+    }
+
+    window.addEventListener("resize", drawCharts);
+
+    updatePcClock();
+    setInterval(updatePcClock, 1000);
+    setInterval(pollData, POLL_MS);
+    pollData();
+  </script>
+</body>
+</html>

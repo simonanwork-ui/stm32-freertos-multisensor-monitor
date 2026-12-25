@@ -1,0 +1,33 @@
+# Generated Keil output and user-specific settings
+MDK-ARM/Project/
+Objects/
+Listings/
+*.o
+*.d
+*.crf
+*.axf
+*.hex
+*.bin
+*.map
+*.lst
+*.lnp
+*.dep
+*.bak
+*.uvoptx
+*.uvguix.*
+*.scvd
+# Keep MDK-ARM/RTE headers required by the project.
+.idea/
+.vscode/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+*.log
+*.tmp
+Thumbs.db
+Desktop.ini
+IP wed theo dõi data.txt
+# Obsolete local ignore file retained on disk
+/gitignore
