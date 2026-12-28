@@ -1,0 +1,19 @@
+{
+  "review_date": "2026-12-29",
+  "images": [
+    {
+      "file": "docs/images/hardware-thesis.png",
+      "source_embedded_image": "image24.png",
+      "source_figure": "3.3",
+      "size_bytes": 3731822,
+      "sha256": "f1dd76ab4b4fe0a09d368d4cd495d1ccb69197e5a9c0d02971ecf94936eb6bf4"
+    },
+    {
+      "file": "docs/images/dashboard-thesis-2026-06.png",
+      "source_embedded_image": "image31.png",
+      "source_figure": "4.1",
+      "size_bytes": 498158,
+      "sha256": "61603272ba04f47534d31ba532f192eeb03b80ccae70fe64fd47cad6285e9691"
+    }
+  ]
+}

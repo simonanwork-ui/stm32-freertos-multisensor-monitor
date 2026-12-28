@@ -18,7 +18,7 @@ Reviewed on 25 December 2026 against the current six-task firmware and the Embed
 4. Queue allocation failure is reported, but `osMailPut` results are not checked. RTOS object/thread creation is not comprehensively checked. Add cleanup and fault handling before production use.
 5. Alarm evaluation uses the last queued values without a freshness timeout. Sensor loss does not automatically invalidate them. `EVT_WARNING_ACTIVE` is written by both the evaluator and the warning task and may diverge from the evaluator's local state. Define one owner and stale-data behavior.
 6. The dashboard has no data-age timeout and uses shared state without a snapshot lock. A connected but silent serial device can leave status showing an old successful sample. Serial handle cleanup on reconnect and input validation need improvement.
-7. The project targets C8, while the learner reported a C6T8 board. Resolve device and memory configuration before flashing. No new hardware measurement is claimed in this update.
+7. Historical device-identification issue: on 25 December the target was C8 but the reported board was C6T8. On 29 December the author corrected the board identification to STM32F103C8T6, also named in the supplied thesis. The identification mismatch is resolved by author confirmation; current firmware hardware acceptance remains open. See EVIDENCE.md for provenance.
 
 The bundled CMSIS wrapper returns `osOK` from a successful `osSemaphoreWait`, so the existing warning-task comparison matches this wrapper. It must be rechecked when changing RTOS wrapper versions.
 
@@ -38,3 +38,10 @@ Build results from this update are recorded below after running the installed Ke
 - Linked size was 28844 bytes code, 1252 bytes read-only data, 260 bytes initialized data and 18204 bytes zero-initialized data before declaration-only cleanup. Consult the current local build log for final sizes.
 - Five Python unittest cases passed for monitor field parsing, task status, warning history limits, invalid warning input and unknown log lines.
 - These are build and host-side tests. Sensor acquisition, alarm outputs, UART concurrency and the dashboard's serial connection have not been retested on hardware in this update.
+
+## Documentation update — 29 December 2026
+
+- Correct the board identification to STM32F103C8T6 following the author's explicit confirmation and the supplied thesis.
+- Record the graduation-project context and distinguish thesis-era experiments from the 25 December code update.
+- Do not promote report measurements to independently reproduced results: several report tables and conclusions require reconciliation and raw captures.
+- This update changes documentation only. No firmware, Python implementation or test code is changed. No new hardware run is claimed.
