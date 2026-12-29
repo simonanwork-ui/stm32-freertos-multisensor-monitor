@@ -171,12 +171,13 @@ int main(void)
   MX_GPIO_Init();
   MX_TIM1_Init();
   MX_TIM2_Init();
+  DHT11_TimingInit();
   MX_USART1_UART_Init();
   MX_I2C1_Init();
   /* USER CODE BEGIN 2 */
 	HAL_TIM_Base_Start_IT(&htim1);
 	HAL_TIM_Base_Start_IT(&htim2);
-	MPU6050_Init();
+
   /* USER CODE END 2 */
 
   /* Create the mutex(es) */
@@ -472,9 +473,15 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1|GPIO_PIN_5|GPIO_PIN_7, GPIO_PIN_RESET);
-  /*Configure GPIO pins : PA1 PA5 */
-  GPIO_InitStruct.Pin = GPIO_PIN_1|GPIO_PIN_5|GPIO_PIN_7;
+  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_5|GPIO_PIN_7, GPIO_PIN_RESET);
+  /* Keep DHT11 DATA idle high until the first intentional LOW pulse. */
+  GPIO_InitStruct.Pin = GPIO_PIN_1;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : PA5 PA7 */
+  GPIO_InitStruct.Pin = GPIO_PIN_5|GPIO_PIN_7;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
@@ -506,23 +513,43 @@ static void MX_GPIO_Init(void)
 void DHT11_data(void const * argument)
 {
     SensorData_t *data;
-    uint8_t dhtOk;
+    DHT_Status_t status;
+    uint32_t sample = 0;
     uint8_t checksumCalc;
+
+    /* Let the sensor stabilize before the first start pulse. */
+    osDelay(1500);
 
     while(1)
     {
+        uint32_t start, duration;
+
+        DHT11_StartLow();
+        osDelay(20);
+
         vTaskSuspendAll();
-        dhtOk = DHT11_Handle();
+        start = HAL_GetTick();
+        status = DHT11_Handle();
+        duration = HAL_GetTick() - start;
         xTaskResumeAll();
+
+        if (status == DHT_OK)
+        {
+            checksumCalc = (uint8_t)(int_Hum + float_Hum + int_Tem + float_Tem);
+            if (CheckSum != checksumCalc)
+                status = DHT_ERR_CHECKSUM_MISMATCH;
+            else if (int_Tem > 50 || int_Hum > 100)
+                status = DHT_ERR_RANGE;
+        }
+
+        ++sample;
+        mPrint("DHT11 sample=%lu T1=%lu T2=%lu status=%u duration_ms=%lu\r\n",
+               (unsigned long)sample, (unsigned long)dhtLowUs, (unsigned long)dhtInputUs,
+               (unsigned int)status, (unsigned long)duration);
 
         hbDHT11 = (uint32_t)xTaskGetTickCount();
 
-        checksumCalc = (uint8_t)(int_Hum + float_Hum + int_Tem + float_Tem);
-
-        if(dhtOk &&
-           (CheckSum == checksumCalc) &&
-           (int_Tem <= 50) &&
-           (int_Hum <= 100))
+        if (status == DHT_OK)
         {
             latestTemp = int_Tem + float_Tem / 10.0f;
             latestHum  = int_Hum + float_Hum / 10.0f;
@@ -568,11 +595,34 @@ void MPU6050_data(void const * argument)
 {
     SensorData_t *data;
 
+    uint8_t online = 0;
+    uint8_t retry = 0;
+
     while(1)
     {
         hbMPU6050++;
 
-        if(MPU6050_ReadG() && MPU6050_ReadA())
+        if (!online)
+        {
+            /* Only reset the peripheral on a delayed retry. */
+            if (retry)
+            {
+                if (HAL_I2C_DeInit(&hi2c1) != HAL_OK ||
+                    HAL_I2C_Init(&hi2c1) != HAL_OK)
+                {
+                    osDelay(1000);
+                    continue;
+                }
+            }
+            online = MPU6050_Init();
+            if (online)
+            {
+                osDelay(100);
+                continue;
+            }
+        }
+
+        if (online && MPU6050_ReadG() && MPU6050_ReadA())
         {
             filter(AX, AY, AZ, GX, GY, GZ);
 
@@ -607,11 +657,10 @@ void MPU6050_data(void const * argument)
             xEventGroupClearBits(systemEventGroupHandle, EVT_MPU6050_OK);
             xEventGroupSetBits(systemEventGroupHandle, EVT_MPU6050_ERROR);
 
-            HAL_I2C_DeInit(&hi2c1);
-            HAL_I2C_Init(&hi2c1);
-            MPU6050_Init();
-
-            osDelay(200);
+            online = 0;
+            retry = 1;
+            osDelay(1000);
+            continue;
         }
 
         osDelay(20);

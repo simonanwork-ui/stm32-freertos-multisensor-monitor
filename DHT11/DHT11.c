@@ -55,22 +55,41 @@ static uint8_t DHT11_WaitPin(GPIO_PinState state, uint16_t timeout_us)
     return 1;
 }
 
-uint8_t DHT11_Start(void)
+/* 64 MHz core, unsigned cycle deltas support intervals below 67 s. */
+uint32_t dhtLowUs, dhtInputUs;
+static uint32_t lowStartCycles;
+
+void DHT11_TimingInit(void)
+{
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+}
+
+void DHT11_StartLow(void)
 {
     setToOutput();
 
     HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1, GPIO_PIN_SET);
     HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1, GPIO_PIN_RESET);
-    HAL_Delay(20);
+    lowStartCycles = DWT->CYCCNT;
+}
 
+static DHT_Status_t DHT11_WaitResponse(void)
+{
+
+    uint32_t released, inputReady;
     HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1, GPIO_PIN_SET);
+    released = DWT->CYCCNT;
     setToInput();
+    inputReady = DWT->CYCCNT;
+    dhtLowUs = (released - lowStartCycles + 32U) / 64U;
+    dhtInputUs = (inputReady - released + 32U) / 64U;
 
-    if(!DHT11_WaitPin(GPIO_PIN_RESET, 200)) return 0;
-    if(!DHT11_WaitPin(GPIO_PIN_SET,   200)) return 0;
-    if(!DHT11_WaitPin(GPIO_PIN_RESET, 200)) return 0;
+    if(!DHT11_WaitPin(GPIO_PIN_RESET, 200)) return DHT_ERR_RESPONSE_LOW;
+    if(!DHT11_WaitPin(GPIO_PIN_SET,   200)) return DHT_ERR_RESPONSE_HIGH;
+    if(!DHT11_WaitPin(GPIO_PIN_RESET, 200)) return DHT_ERR_DATA_LOW;
 
-    return 1;
+    return DHT_OK;
 }
 
 uint8_t DHT11_Read_byte(uint8_t *res)
@@ -99,14 +118,15 @@ uint8_t DHT11_Read_byte(uint8_t *res)
     return 1;
 }
 
-uint8_t DHT11_Handle(void)
+DHT_Status_t DHT11_Handle(void)
 {
-    if(!DHT11_Start()) return 0;
-    if(!DHT11_Read_byte(&int_Hum)) return 0;
-    if(!DHT11_Read_byte(&float_Hum)) return 0;
-    if(!DHT11_Read_byte(&int_Tem)) return 0;
-    if(!DHT11_Read_byte(&float_Tem)) return 0;
-    if(!DHT11_Read_byte(&CheckSum)) return 0;
+    DHT_Status_t response = DHT11_WaitResponse();
+    if(response != DHT_OK) return response;
+    if(!DHT11_Read_byte(&int_Hum)) return DHT_ERR_HUM_INT;
+    if(!DHT11_Read_byte(&float_Hum)) return DHT_ERR_HUM_DEC;
+    if(!DHT11_Read_byte(&int_Tem)) return DHT_ERR_TEMP_INT;
+    if(!DHT11_Read_byte(&float_Tem)) return DHT_ERR_TEMP_DEC;
+    if(!DHT11_Read_byte(&CheckSum)) return DHT_ERR_CHECKSUM_BYTE;
 
-    return 1;
+    return DHT_OK;
 }

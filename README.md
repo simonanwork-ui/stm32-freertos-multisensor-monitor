@@ -6,6 +6,8 @@
 
 [Overview](#overview) · [Architecture](#architecture) · [Hardware](#hardware) · [Quick start](#quick-start) · [Validation](#validation)
 
+> **M1 development branch:** DHT11 scheduling/timing improvements and 100/100 hardware transaction result. See [M1 validation and remaining issues](docs/M1-DHT11-VALIDATION.md). Full-system acceptance remains pending.
+
 ## Overview
 
 Firmware for a multisensor monitoring system using STM32 HAL and CMSIS-RTOS v1 over FreeRTOS. The MCU acquires temperature, humidity and orientation, evaluates threshold conditions, drives an LED and buzzer, and publishes telemetry over UART.
