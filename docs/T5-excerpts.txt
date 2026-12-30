@@ -1,0 +1,26 @@
+DATA:{"temp":0.0,"hum":0.0,"pitch":8.00,"roll":-81.82,"warn":1,"tick":1001,"reason":16,"dht11_data_ok":0,"mpu6050_data_ok":1}
+DATA:{"temp":22.7,"hum":74.0,"pitch":8.00,"roll":-81.74,"warn":1,"tick":2001,"reason":16,"dht11_data_ok":1,"mpu6050_data_ok":1}
+===== RTOS MONITOR =====
+Tick: 1905001 ms
+Heap free: 9264 bytes
+P0 words=128 log=0 minHeap=9264 telemetry=109
+Task        StackLeft   Alive
+DHT11       76         OK
+MPU6050     64         OK
+Logger      192         OK
+Alert       94         OK
+DATA:{"temp":22.6,"hum":75.0,"pitch":9.57,"roll":-80.13,"warn":1,"tick":1905002,"reason":16,"dht11_data_ok":1,"mpu6050_data_ok":1}
+Monitor     180         OK
+Telemetry   109         OK
+Warn count : 1
+Last alert : 1904899 ms ago
+DHT seq=1860 valid=1 lastValid=1904920 errors=0 status=0
+MPU seq=90702 valid=1 lastValid=1904993
+Watchdog reset=0 flags=14000000 stalled=0 events=399
+IMU initFail=0 gyroFail=0 accelFail=0 restartFail=0
+Mail allocFail=0 putFail=0 freeFail=0 semFail=0
+TX lock=0 length=0 timeout=0 error=0 skipped=0
+========================
+DATA:{"temp":22.2,"hum":75.0,"pitch":9.60,"roll":-80.11,"warn":1,"tick":1906001,"reason":16,"dht11_data_ok":1,"mpu6050_data_ok":1}
+DATA:{"temp":22.3,"hum":75.0,"pitch":9.57,"roll":-80.11,"warn":1,"tick":1907001,"reason":16,"dht11_data_ok":1,"mpu6050_data_ok":1}
+DATA:{"temp":22.7,"hum":75.0,"pitch":9.54,"roll":-80.15,"warn":1,"tick":1908001,"reason":16,"dht11_data_ok":1,"mpu6050_data_ok":1}

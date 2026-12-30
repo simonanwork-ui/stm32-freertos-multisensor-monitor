@@ -1,0 +1,65 @@
+DATA:{"temp":0.0,"hum":0.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":1001,"reason":0,"dht11_data_ok":0,"mpu6050_data_ok":1}
+DATA:{"temp":22.7,"hum":74.0,"pitch":0.00,"roll":35.00,"warn":1,"tick":3001,"reason":8,"dht11_data_ok":1,"mpu6050_data_ok":1}
+MPU6050     74         OK
+Watchdog reset=0 flags=1C000000 stalled=0 events=399
+DATA:{"temp":22.2,"hum":74.0,"pitch":0.00,"roll":32.00,"warn":1,"tick":5002,"reason":8,"dht11_data_ok":1,"mpu6050_data_ok":1}
+DATA:{"temp":22.9,"hum":74.0,"pitch":0.00,"roll":30.00,"warn":1,"tick":7001,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":1}
+DATA:{"temp":22.7,"hum":74.0,"pitch":0.00,"roll":-36.00,"warn":2,"tick":9001,"reason":16,"dht11_data_ok":1,"mpu6050_data_ok":1}
+MPU6050     74         OK
+Watchdog reset=0 flags=1C000000 stalled=0 events=399
+DATA:{"temp":22.7,"hum":74.0,"pitch":0.00,"roll":-31.00,"warn":2,"tick":12001,"reason":16,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DATA:{"temp":22.5,"hum":74.0,"pitch":0.00,"roll":-31.00,"warn":2,"tick":14001,"reason":16,"dht11_data_ok":1,"mpu6050_data_ok":1}
+DATA:{"temp":22.1,"hum":74.0,"pitch":0.00,"roll":0.00,"warn":2,"tick":15002,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":1}
+MPU6050     74         OK
+Watchdog reset=0 flags=1C000000 stalled=0 events=143
+DATA:{"temp":22.1,"hum":74.0,"pitch":0.00,"roll":0.00,"warn":2,"tick":17001,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+MPU6050     74         OK
+Watchdog reset=0 flags=1C000000 stalled=0 events=45
+MPU6050     74         OK
+Watchdog reset=0 flags=1C000000 stalled=0 events=45
+MPU6050     74         OK
+Watchdog reset=0 flags=1C000000 stalled=0 events=45
+MPU6050     74         OK
+Watchdog reset=0 flags=1C000000 stalled=0 events=45
+MPU6050     74         OK
+Watchdog reset=0 flags=1C000000 stalled=0 events=45
+MPU6050     74         OK
+Watchdog reset=0 flags=1C000000 stalled=0 events=45
+DATA:{"temp":22.3,"hum":74.0,"pitch":0.00,"roll":0.00,"warn":2,"tick":50002,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+MPU6050     74         OK
+Watchdog reset=0 flags=1C000000 stalled=0 events=45
+IMU initFail=33 gyroFail=1 accelFail=0 restartFail=0
+DATA:{"temp":22.2,"hum":75.0,"pitch":7.30,"roll":-79.73,"warn":3,"tick":51001,"reason":16,"dht11_data_ok":1,"mpu6050_data_ok":1}
+MPU6050     66         OK
+Watchdog reset=0 flags=1C000000 stalled=0 events=399
+IMU initFail=33 gyroFail=1 accelFail=0 restartFail=0
+MPU6050     66         OK
+Watchdog reset=0 flags=1C000000 stalled=0 events=271
+IMU initFail=33 gyroFail=1 accelFail=0 restartFail=0
+DATA:{"temp":22.6,"hum":75.0,"pitch":8.07,"roll":-81.61,"warn":3,"tick":65002,"reason":16,"dht11_data_ok":1,"mpu6050_data_ok":0}
+MPU6050     66         ERROR
+Watchdog reset=0 flags=1C000000 stalled=2 events=271
+IMU initFail=33 gyroFail=1 accelFail=0 restartFail=0
+MPU6050     66         ERROR
+Watchdog reset=0 flags=1C000000 stalled=2 events=271
+IMU initFail=33 gyroFail=1 accelFail=0 restartFail=0
+DATA:{"temp":22.7,"hum":75.0,"pitch":8.07,"roll":-81.61,"warn":3,"tick":72001,"reason":16,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DATA:{"temp":0.0,"hum":0.0,"pitch":8.15,"roll":-81.70,"warn":1,"tick":1001,"reason":16,"dht11_data_ok":0,"mpu6050_data_ok":1}
+DATA:{"temp":22.0,"hum":75.0,"pitch":8.01,"roll":-81.77,"warn":1,"tick":3001,"reason":16,"dht11_data_ok":1,"mpu6050_data_ok":1}
+MPU6050     74         OK
+Watchdog reset=1 flags=24000000 stalled=0 events=399
+DATA:{"temp":22.0,"hum":75.0,"pitch":7.99,"roll":-81.80,"warn":1,"tick":5002,"reason":16,"dht11_data_ok":1,"mpu6050_data_ok":1}
+DATA:{"temp":22.5,"hum":75.0,"pitch":8.01,"roll":-81.80,"warn":1,"tick":7001,"reason":16,"dht11_data_ok":1,"mpu6050_data_ok":1}
+DATA:{"temp":22.4,"hum":75.0,"pitch":7.98,"roll":-81.79,"warn":1,"tick":9001,"reason":16,"dht11_data_ok":1,"mpu6050_data_ok":1}
+MPU6050     74         OK
+Watchdog reset=1 flags=24000000 stalled=0 events=399
+DATA:{"temp":22.5,"hum":75.0,"pitch":8.03,"roll":-81.70,"warn":1,"tick":12001,"reason":16,"dht11_data_ok":1,"mpu6050_data_ok":1}
+DATA:{"temp":22.6,"hum":75.0,"pitch":8.01,"roll":-81.76,"warn":1,"tick":14001,"reason":16,"dht11_data_ok":1,"mpu6050_data_ok":1}
+DATA:{"temp":22.4,"hum":75.0,"pitch":7.97,"roll":-81.76,"warn":1,"tick":15002,"reason":16,"dht11_data_ok":1,"mpu6050_data_ok":1}
+MPU6050     74         OK
+Watchdog reset=1 flags=24000000 stalled=0 events=399
+DATA:{"temp":22.3,"hum":74.0,"pitch":8.01,"roll":-81.79,"warn":1,"tick":17001,"reason":16,"dht11_data_ok":1,"mpu6050_data_ok":1}
+MPU6050     74         OK
+Watchdog reset=1 flags=24000000 stalled=0 events=399
+MPU6050     66         OK
+Watchdog reset=1 flags=24000000 stalled=0 events=399

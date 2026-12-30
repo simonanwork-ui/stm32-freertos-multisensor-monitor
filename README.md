@@ -46,6 +46,12 @@ A second mutex protects a shared 256-byte formatting buffer through blocking UAR
 
 The heartbeat checks task progress. Sensor freshness is separate. A DHT11 reading expires after 2,500 ms and an MPU6050 reading after 200 ms. A failed sample also clears validity. The two periodic tasks use an absolute tick schedule. Telemetry skips missed releases. The MPU loop delay excludes acquisition time. Its complementary filter uses elapsed ticks and restarts from acceleration on the first reading or after a gap over 200 ms.
 
+### Supervision and recovery
+
+Monitor checks all six heartbeats every five seconds. It refreshes the independent watchdog only if each task has advanced and is within its heartbeat limit. Failed sensor transactions still count as task progress. The MPU task reports the failure and retries after a delay. A stalled task prevents refresh. The IWDG uses 4,000 counts at LSI divided by 128. Timeout depends on the internal oscillator. The watchdog starts just before scheduling and can reset the board during extended debugger stops.
+
+Monitor reports the boot reset flags, a watchdog reset indicator and a stalled-task bit mask. Bits 0–5 identify tasks in table order. The IMU counters distinguish initialization, gyro, accelerometer and peripheral restart failures. The serial protocol keeps these diagnostics outside DATA.
+
 ### Alarm behavior
 
 Temperature activates at 40 °C and clears at or below 38 °C. Each tilt axis activates at ±35° and clears within ±30°. Invalid readings cannot clear a latched alarm. Only a transition from no active reason to at least one reason increments `warn` and wakes the output task. The task produces ten 100 ms on/off pairs. The binary semaphore can hold one pending burst while a burst runs. Additional signals may coalesce.
@@ -125,13 +131,13 @@ The dashboard distinguishes a connected HTTP server from a fresh UART frame. It 
 
 ## Validation
 
-[Validation report](docs/VALIDATION.md) covers the Keil build, board run, timed alarm experiment and host tests. The dashboard tests run without a serial adapter after installing its dependencies.
+[Validation report](docs/VALIDATION.md) covers the Keil build, board run, watchdog recovery, calibration, timing and host tests. The dashboard tests run without a serial adapter after installing its dependencies.
 
 ~~~powershell
 python -m unittest discover -s WedDataBoad/tests -v
 ~~~
 
-The motion estimate uses nominal sensor sensitivities. Static six-face calibration, reference-angle accuracy and dynamic acceleration rejection remain open. Heartbeats are software diagnostics. They do not reset a stalled MCU.
+The accelerometer coefficients and stationary gyro offsets belong to the tested module. Refit them in [MPU6050_ApplyCalibration](MPU6050/MPU6050.c) when changing hardware. The complementary filter estimates tilt under gravity. Linear acceleration can distort the result. Absolute angle accuracy remains unverified.
 
 ## Repository layout
 
