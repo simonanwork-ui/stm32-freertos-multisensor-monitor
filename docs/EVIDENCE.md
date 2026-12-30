@@ -1,5 +1,7 @@
 # Thesis hardware and dashboard evidence
 
+> Historical baseline. See the [current validation report](VALIDATION.md) for the refactored firmware.
+
 Documentation updated on 29 December 2026. Firmware baseline reviewed: `f9b1ce52a23480d5497e9953893c3e46d7d3d254` (25 December 2026).
 
 ## Project and board

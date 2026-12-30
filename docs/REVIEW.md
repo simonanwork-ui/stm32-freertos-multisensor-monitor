@@ -1,5 +1,7 @@
 # Source review and validation
 
+> Historical baseline. See the [current validation report](VALIDATION.md) for the refactored firmware.
+
 Reviewed on 25 December 2026 against the current six-task firmware and the Embedded C Fresher CV.
 
 ## Changes in this update

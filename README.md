@@ -8,58 +8,47 @@
 
 ## Overview
 
-Firmware for a multisensor monitoring system using STM32 HAL and CMSIS-RTOS v1 over FreeRTOS. The MCU acquires temperature, humidity and orientation, evaluates threshold conditions, drives an LED and buzzer, and publishes telemetry over UART.
+This STM32F103C8T6 project measures temperature, humidity and tilt. Six FreeRTOS tasks acquire sensor readings, evaluate alarm thresholds, drive a local LED and buzzer, and stream data and diagnostics over one UART. A Python dashboard displays the stream. A separate [Linux STM32 Sensor Gateway](https://github.com/simonanwork-ui/linux-stm32-sensor-gateway/tree/gateway-v1) consumes V1 frames in C.
 
-A companion Python dashboard displays measurements and RTOS diagnostics. For C/POSIX processing on Linux, see the [Linux STM32 Sensor Gateway](https://github.com/simonanwork-ui/linux-stm32-sensor-gateway/tree/gateway-v1).
-
-### Key capabilities
-
-| Component | Implementation |
-| --- | --- |
-| Environment sensing | DHT11 temperature and humidity with checksum validation |
-| Motion sensing | MPU6050 accelerometer and gyroscope over I2C; complementary filtering |
-| RTOS communication | Mail queue, binary semaphore, UART mutex and event group |
-| Alarm | Temperature and orientation thresholds with hysteresis |
-| Telemetry | DATA-prefixed JSON and periodic task/heap diagnostics |
-| Visualization | Local Python/FastAPI dashboard |
+**Start here** · [Build and run](#quick-start) · [Board measurements and limitations](docs/VALIDATION.md) · [Task implementation](Core/Src/app_tasks.c) · [State transitions](Core/Inc/sensor_state.h)
 
 ## Architecture
 
-```mermaid
+~~~mermaid
 flowchart LR
-    D[DHT11 task] --> Q[Mail queue]
-    M[MPU6050 task] --> Q
-    Q --> A[Threshold evaluator]
-    A --> S[Binary semaphore]
-    S --> W[LED and buzzer task]
-    D --> V[Latest sensor values]
-    M --> V
-    V --> T[Telemetry task]
-    A --> U[UART mutex]
-    T --> U
-    R[RTOS monitor] --> U
-    U --> P[PC dashboard or Linux gateway]
-```
+  D[DHT11 on PA1] --> DT[DHT task]
+  M[MPU6050 on I2C1] --> MT[Motion task]
+  DT --> Q[14-block mail queue]
+  MT --> Q
+  Q --> E[SensorEvaluator]
+  E -->|binary semaphore| W[Warning task]
+  W --> A[LED and buzzer]
+  E -->|publish under mutex| S[Snapshot]
+  S --> T[Telemetry task]
+  S --> H[Monitor task]
+  T -->|V1 JSON| U[UART mutex and USART1]
+  H -->|diagnostics| U
+  U --> PC[Host]
+~~~
 
-### Task design (published firmware)
+A producer owns its allocated block until a successful mail put. A failed put returns the block to the pool. After a successful put the evaluator consumes and frees it. The evaluator is the only writer of the combined sensor state. Consumers copy a snapshot under a short mutex, then format outside that lock. The two readings can have different acquisition times.
 
-| Task | Responsibility | Timing |
-| --- | --- | --- |
-| `DHT11_data` | Acquire and validate temperature/humidity; publish sample | 1,000 ms delay |
-| `MPU6050_data` | I2C acquisition, complementary filter, pitch/roll sample | 20 ms delay |
-| `UART_data` | Consume/free mail and evaluate alarm hysteresis | Queue-driven |
-| `Warning_task` | Wait for semaphore; pulse LED/buzzer on alarm entry | 10 × 100 ms on/off |
-| `Monitor_task` | Report heartbeat, free heap and stack high-water marks | 5 s delay |
-| `Telemetry_task` | Emit sensor state as DATA JSON | 1 s delay |
+A second mutex protects a shared 256-byte formatting buffer through blocking UART transmission. One line is serialized per call. A V1 frame may appear between diagnostic lines. The event group records readiness, sensor and alarm state, and a sticky mail fault.
 
-Sensor tasks publish to the 14-element mail queue. Event bits communicate sensor readiness, errors and warning state. The UART mutex serializes formatted transmissions; it does not synchronize shared sensor snapshots. Delays include scheduling and execution overhead and are not hard timing guarantees.
+| Task | Priority | Release or wait | Heartbeat limit | Stack, words |
+| --- | --- | --- | ---: | ---: |
+| DHT11_data | Normal | 1.5 s startup, 20 ms LOW, 1 s delay after cycle | 3 s | 128 |
+| MPU6050_data | High | 20 ms delay after success, 1 s retry after failure | 2.5 s | 128 |
+| SensorEvaluator (Logger on UART) | Above normal | Mail arrival or 10 ms timeout | 0.5 s | 258 |
+| Warning_task (Alert) | Real time | Binary semaphore or 1 s timeout | 3.5 s | 128 |
+| Monitor_task | Normal | 5 s periodic | 7 s | 256 |
+| Telemetry_task | Normal | 1 s periodic | 2.5 s | 256 |
 
-| Alarm condition | Enter | Clear |
-| --- | --- | --- |
-| Temperature | ≥ 40 °C | ≤ 38 °C |
-| Orientation | Absolute pitch or roll ≥ 35° | Both within ±30° |
+The heartbeat checks task progress. Sensor freshness is separate. A DHT11 reading expires after 2,500 ms and an MPU6050 reading after 200 ms. A failed sample also clears validity. The two periodic tasks use an absolute tick schedule. Telemetry skips missed releases. The MPU loop delay excludes acquisition time. Its complementary filter uses elapsed ticks and restarts from acceleration on the first reading or after a gap over 200 ms.
 
-All clearing conditions must hold. The alarm pulse sequence starts on warning entry.
+### Alarm behavior
+
+Temperature activates at 40 °C and clears at or below 38 °C. Each tilt axis activates at ±35° and clears within ±30°. Invalid readings cannot clear a latched alarm. Only a transition from no active reason to at least one reason increments `warn` and wakes the output task. The task produces ten 100 ms on/off pairs. The binary semaphore can hold one pending burst while a burst runs. Additional signals may coalesce.
 
 ## Hardware
 
@@ -73,7 +62,7 @@ All clearing conditions must hold. The alarm pulse sequence starts on warning en
 | Buzzer | PA7, active low |
 | Programmer | ST-Link / SWD |
 
-The C8 target has 64 KiB Flash and 20 KiB SRAM; the configured FreeRTOS heap is 15,360 bytes. Verify the actual board, supplies, pull-ups, common ground and adapter logic voltage before connecting. Use a compatible USB-TTL adapter (MCU TX to adapter RX).
+The C8 target has 64 KiB Flash and 20 KiB SRAM. The configured FreeRTOS heap is 15,360 bytes. Verify the actual board, supplies, pull-ups, common ground and adapter logic voltage before connecting. Use a compatible USB-TTL adapter (MCU TX to adapter RX).
 
 ### Prototype and dashboard
 
@@ -96,7 +85,7 @@ These original graduation-project images document an earlier firmware baseline. 
 
 1. Clone the repository.
 2. Install Keil MDK with ARM Compiler 5.06 update 6, ARM CMSIS 6.2.0 and Keil STM32F1xx DFP 2.4.1.
-3. Open `MDK-ARM/Project.uvprojx`, select target `Project`, and rebuild (F7).
+3. Open `MDK-ARM/Project.uvprojx`, select target `Project`, and select Rebuild all target files.
 4. Check the linker map and memory budget; confirm board and wiring before flashing through ST-Link.
 5. Connect a serial terminal at **115200 8N1** to inspect boot messages and telemetry.
 
@@ -126,43 +115,35 @@ DATA:{"temp":32.0,"hum":60.0,"pitch":1.25,"roll":-2.00,"warn":0,"tick":1000,"rea
 | --- | --- |
 | temp, hum | Temperature (°C), relative humidity (%) |
 | pitch, roll | Orientation angles (degrees) |
-| warn, reason | Cumulative alarm-entry count; alarm reason bitmask |
+| warn, reason | Cumulative alarm-entry count and current alarm reason bitmask |
 | tick | RTOS ticks, configured at 1 kHz |
 | dht11_data_ok, mpu6050_data_ok | Sensor validity flags (0 or 1) |
 
-Diagnostic lines are separate from DATA frames. Stack high-water marks are measured in `StackType_t` units, not bytes.
+The current `reason` mask uses 1 for high temperature, 2/4 for positive/negative pitch, and 8/16 for positive/negative roll. A value may be retained after a fault. Always check the corresponding validity flag. The first frame can precede the first DHT11 sample.
+
+The dashboard distinguishes a connected HTTP server from a fresh UART frame. It marks the stream stale after three seconds without a valid V1 frame and hides invalid readings. The latest monitor rows describe the most recent diagnostic report. Stack high-water marks are minimum remaining 32-bit words since startup. Heap values are bytes.
 
 ## Validation
 
-| Check | Evidence / status |
-| --- | --- |
-| Keil firmware build | 0 errors, 0 warnings (25 Dec 2026 recorded build) |
-| RAM | 18,464 bytes RW + ZI in recorded build; includes reserved RTOS heap |
-| Python parser unit tests | 5 tests passed (25 Dec 2026) |
-| Sensor and alarm behavior | Full current-revision hardware acceptance pending |
-| Concurrency and resource margins | Open findings in source review |
+[Validation report](docs/VALIDATION.md) covers the Keil build, board run, timed alarm experiment and host tests. The dashboard tests run without a serial adapter after installing its dependencies.
 
-Run the dashboard tests from the repository root after installing its dependencies:
-
-```sh
+~~~powershell
 python -m unittest discover -s WedDataBoad/tests -v
-```
+~~~
 
-See [source review and hardware acceptance checklist](docs/REVIEW.md) for limitations, including DHT11 timing, coherent shared snapshots, sensor freshness, RTOS resource checks and alarm state ownership. A successful build is not a hardware acceptance result.
+The motion estimate uses nominal sensor sensitivities. Static six-face calibration, reference-angle accuracy and dynamic acceleration rejection remain open. Heartbeats are software diagnostics. They do not reset a stalled MCU.
 
 ## Repository layout
 
-```text
-Core/          Application, peripheral initialization, RTOS config
-DHT11/         GPIO/timer-based temperature and humidity driver
-MPU6050/       I2C driver and complementary filter
-UART/          Formatted UART output
-Drivers/       STM32 HAL and CMSIS
-Middlewares/   FreeRTOS and CMSIS-RTOS wrapper
-MDK-ARM/       Keil project and startup files
-WedDataBoad/   Python serial reader and FastAPI dashboard
-docs/          Evidence, images, source review and validation checklist
-```
+| Path | Role |
+| --- | --- |
+| [main.c](Core/Src/main.c) | Cube startup, clock and peripherals |
+| [app_tasks.c](Core/Src/app_tasks.c) | Task creation, mail ownership, readiness, health and periodic work |
+| [sensor_state.h](Core/Inc/sensor_state.h) | Freshness, alarm thresholds and hysteresis |
+| [alarm.c](Core/Src/alarm.c) / [telemetry.c](Core/Src/telemetry.c) | Output pins and V1 framing |
+| [DHT11](DHT11) / [MPU6050](MPU6050) / [UART](UART) | Device and transport code |
+| [MDK-ARM](MDK-ARM) | Keil project |
+| [WedDataBoad](WedDataBoad) | FastAPI server, browser dashboard and parser tests |
 
 ## Project context
 
