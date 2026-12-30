@@ -34,12 +34,15 @@ latest_data = {
     "logger_stack": None,
     "alert_stack": None,
     "monitor_stack": None,
+    "telemetry_stack": None,
 
     "dht11_alive": None,
     "mpu6050_alive": None,
     "logger_alive": None,
     "alert_alive": None,
     "monitor_alive": None,
+    "telemetry_alive": None,
+    "reason": None,
 
     "last_alert": None,
 
@@ -49,6 +52,7 @@ latest_data = {
     "warning_times": []
 }
 
+last_frame_at = None
 previous_warn = None
 warning_history = []
 
@@ -72,7 +76,7 @@ def update_warning_history(warn_value, now_time, now_date):
         diff = warn_value - previous_warn
         event_stamp = f"{now_time} {now_date}"
 
-        for _ in range(diff):
+        for _ in range(min(diff, 10)):
             warning_history.insert(0, event_stamp)
 
         warning_history = warning_history[:10]
@@ -100,7 +104,8 @@ def parse_monitor_line(line):
 
     tick_match = re.search(r"Tick:\s*(\d+)", line)
     if tick_match:
-        latest_data["tick"] = int(tick_match.group(1))
+        if last_frame_at is None:
+            latest_data["tick"] = int(tick_match.group(1))
         return
 
     heap_match = re.search(r"Heap free:\s*(\d+)", line)
@@ -111,6 +116,8 @@ def parse_monitor_line(line):
     warn_match = re.search(r"Warn count\s*:\s*(\d+)", line)
     if warn_match:
         warn_value = int(warn_match.group(1))
+        if last_frame_at is not None:
+            return  # Keep warning counts paired with the reason in DATA.
         latest_data["warn"] = warn_value
         update_warning_history(warn_value, now_time, now_date)
         latest_data["warning_times"] = warning_history
@@ -126,7 +133,8 @@ def parse_monitor_line(line):
         "MPU6050": "mpu6050",
         "Logger": "logger",
         "Alert": "alert",
-        "Monitor": "monitor"
+        "Monitor": "monitor",
+        "Telemetry": "telemetry"
     }
 
     parts = line.split()
@@ -150,85 +158,65 @@ def parse_monitor_line(line):
             return
 
 
+def parse_frame(line):
+    """Update a complete V1 sample only. Diagnostics do not refresh its age."""
+    global last_frame_at
+    if not line.startswith("DATA:"):
+        return False
+    try:
+        data = json.loads(line[5:])
+    except (ValueError, RecursionError):
+        return False
+
+    measurements = ("temp", "hum", "pitch", "roll")
+    counters = ("tick", "warn", "reason", "dht11_data_ok", "mpu6050_data_ok")
+    if not isinstance(data, dict) or set(data) != set(measurements + counters):
+        return False
+    for key in measurements:
+        value = data[key]
+        if type(value) not in (int, float) or not -3.403e38 <= value <= 3.403e38:
+            return False
+    for key in counters:
+        if type(data[key]) is not int or not 0 <= data[key] <= 0xffffffff:
+            return False
+    if data["reason"] > 31 or max(data["dht11_data_ok"], data["mpu6050_data_ok"]) > 1:
+        return False
+
+    now = time.localtime()
+    clock, date = time.strftime("%H:%M:%S", now), time.strftime("%d/%m/%Y", now)
+    update_warning_history(data["warn"], clock, date)
+    last_frame_at = time.monotonic()
+    latest_data.update(data, status="ok", pc_time=clock, pc_date=date,
+                       warning_times=warning_history)
+    return True
+
+
 def serial_worker():
-    global latest_data
-
     print(f"Opening {SERIAL_PORT} at {BAUDRATE} baud...")
-
     while True:
+        ser = None
         try:
             ser = serial.Serial(SERIAL_PORT, BAUDRATE, timeout=1)
-            print("Serial opened. Waiting for STM32 data...")
-
+            latest_data["status"] = "waiting"
             while True:
                 raw_line = ser.readline()
-
                 if not raw_line:
                     continue
-
-                line = raw_line.decode("utf-8", errors="ignore").strip()
-
-                if not line:
+                try:
+                    line = raw_line.decode("ascii").strip()
+                except UnicodeDecodeError:
                     continue
-
-                now_time = time.strftime("%H:%M:%S")
-                now_date = time.strftime("%d/%m/%Y")
-
-                latest_data["pc_time"] = now_time
-                latest_data["pc_date"] = now_date
-
-                if not line.startswith("DATA:"):
+                if line.startswith("DATA:"):
+                    parse_frame(line)
+                elif line:
                     parse_monitor_line(line)
-                    continue
-
-                json_text = line.replace("DATA:", "", 1)
-
-                try:
-                    data = json.loads(json_text)
-                except json.JSONDecodeError:
-                    continue
-
-                warn_value = data.get("warn")
-
-                try:
-                    warn_value = int(warn_value) if warn_value is not None else None
-                except (ValueError, TypeError):
-                    warn_value = None
-
-                update_warning_history(warn_value, now_time, now_date)
-
-                latest_data.update({
-                    "temp": data.get("temp"),
-                    "hum": data.get("hum"),
-                    "pitch": data.get("pitch"),
-                    "roll": data.get("roll"),
-                    "warn": warn_value,
-                    "tick": data.get("tick", latest_data.get("tick")),
-                    "heap": data.get("heap", latest_data.get("heap")),
-                    "dht11_data_ok": data.get("dht11_data_ok", latest_data.get("dht11_data_ok")),
-                    "mpu6050_data_ok": data.get("mpu6050_data_ok", latest_data.get("mpu6050_data_ok")),
-                    "dht11_alive": data.get("dht11_alive", latest_data.get("dht11_alive")),
-                    "mpu6050_alive": data.get("mpu6050_alive", latest_data.get("mpu6050_alive")),
-                    "logger_alive": data.get("logger_alive", latest_data.get("logger_alive")),
-                    "alert_alive": data.get("alert_alive", latest_data.get("alert_alive")),
-                    "monitor_alive": data.get("monitor_alive", latest_data.get("monitor_alive")),
-
-                    "status": "ok",
-                    "pc_time": now_time,
-                    "pc_date": now_date,
-                    "warning_times": warning_history
-                })
-
-        except serial.SerialException as e:
+        except (serial.SerialException, OSError) as exc:
             latest_data["status"] = "serial_error"
-            print("Serial error:", e)
-            print("Retrying in 2 seconds...")
-            time.sleep(2)
-
-        except Exception as e:
-            latest_data["status"] = "error"
-            print("Error:", e)
-            time.sleep(2)
+            print("Serial error:", exc)
+        finally:
+            if ser is not None:
+                ser.close()
+        time.sleep(2)
 
 
 @app.on_event("startup")
@@ -244,7 +232,11 @@ def home():
 
 @app.get("/latest")
 def get_latest():
-    return latest_data
+    state = latest_data.copy()
+    if (state["status"] == "ok" and last_frame_at is not None
+            and time.monotonic() - last_frame_at > 3.0):
+        state["status"] = "stale"
+    return state
 
 
 if __name__ == "__main__":

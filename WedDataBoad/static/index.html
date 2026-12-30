@@ -313,7 +313,7 @@
         <thead>
           <tr>
             <th>Task</th>
-            <th class="num">StackLeft</th>
+            <th class="num" title="Minimum free stack in 32-bit words">HWM (words)</th>
             <th class="num">Task</th>
             <th class="num">Data</th>
           </tr>
@@ -347,6 +347,12 @@
             <td>Monitor</td>
             <td class="num" id="monitorStack">-</td>
             <td class="num" id="monitorTask">-</td>
+            <td class="num">-</td>
+          </tr>
+          <tr>
+            <td>Telemetry</td>
+            <td class="num" id="telemetryStack">-</td>
+            <td class="num" id="telemetryTask">-</td>
             <td class="num">-</td>
           </tr>
         </tbody>
@@ -402,7 +408,7 @@
             "dht_alive":"OK","mpu_alive":"OK",
             "logger_alive":"OK","alert_alive":"OK","monitor_alive":"OK"}
     */
-    const DATA_ENDPOINTS = ["/data", "/api/data", "/latest", "/telemetry", "/status"];
+    const DATA_ENDPOINTS = ["/latest", "/data", "/api/data", "/telemetry", "/status"];
     const POLL_MS = 500;
     const HISTORY_LIMIT = 10;
     const MAX_POINTS = 60;
@@ -656,6 +662,8 @@
       ));
       setText("loggerStack", firstDefined(data.logger_stack, data.uart_stack, data.loggerStack, data.uartStack, data.logger_stack_left, data.uart_stack_left, getTaskField(loggerTask, "stack", "stackLeft", "StackLeft", "stack_left", "Stack"), "-"));
       setText("alertStack", firstDefined(data.alert_stack, data.warning_stack, data.alertStack, data.warningStack, data.alert_stack_left, data.warning_stack_left, getTaskField(alertTask, "stack", "stackLeft", "StackLeft", "stack_left", "Stack"), "-"));
+      setText("telemetryStack", firstDefined(data.telemetry_stack, "-"));
+      setStatus("telemetryTask", data.telemetry_alive);
       setText("monitorStack", firstDefined(data.monitor_stack, data.monitorStack, data.monitor_stack_left, getTaskField(monitorTask, "stack", "stackLeft", "StackLeft", "stack_left", "Stack"), "-"));
 
       setStatus("dhtTask", firstDefined(
@@ -685,13 +693,19 @@
       const roll = toNumber(data.roll, 0);
       const tick = toNumber(firstDefined(data.tick, data.stm32_tick, data.tick_ms), 0);
 
-      setText("tempValue", temp.toFixed(1));
-      setText("humValue", hum.toFixed(1));
-      setText("pitchValue", pitch.toFixed(2).replace(/\.00$/, ""));
-      setText("rollValue", roll.toFixed(2).replace(/\.00$/, ""));
+      const live = !data.status || data.status === "ok";
+      const dht = live && data.dht11_data_ok !== 0 && firstDefined(data.temp, data.temperature) != null && firstDefined(data.hum, data.humidity) != null;
+      const mpu = live && data.mpu6050_data_ok !== 0 && data.pitch != null && data.roll != null;
+      setText("tempValue", dht ? temp.toFixed(1) : "-");
+      setText("humValue", dht ? hum.toFixed(1) : "-");
+      setText("pitchValue", mpu ? pitch.toFixed(2) : "-");
+      setText("rollValue", mpu ? roll.toFixed(2) : "-");
       setText("stm32Tick", tick);
 
-      pushSeries(temp, hum, pitch, roll);
+      // Polling is faster than telemetry. Store one point per frame.
+      if (live && tick !== lastStm32Tick) {
+        pushSeries(dht ? temp : null, dht ? hum : null, mpu ? pitch : null, mpu ? roll : null);
+      }
     }
 
     function pushSeries(temp, hum, pitch, roll) {
@@ -830,7 +844,7 @@
 
         let started = false;
         line.values.forEach((v, i) => {
-          if (!Number.isFinite(v)) return;
+          if (!Number.isFinite(v)) { started = false; return; }
           const x = mapX(i);
           const y = mapY(v);
           if (!started) {
@@ -886,14 +900,15 @@
       }
 
       if (Date.now() - lastPayloadAt > 3000) {
+        updateValueCards({status: "offline"});
         setGatewayStatus("offline");
       }
     }
 
     function updateDashboard(data) {
-      setGatewayStatus("ok");
+      setGatewayStatus(data.status || "ok");
       updateValueCards(data);
-      updateWarningSection(data);
+      if (!data.status || data.status === "ok") updateWarningSection(data);
       updateMonitor(data);
 
       const raw = $("rawPayload");
