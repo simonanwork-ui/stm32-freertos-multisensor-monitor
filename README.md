@@ -10,7 +10,7 @@
 
 This STM32F103C8T6 project measures temperature, humidity and tilt. Six FreeRTOS tasks acquire sensor readings, evaluate alarm thresholds, drive a local LED and buzzer, and stream data and diagnostics over one UART. A Python dashboard displays the stream. A separate [Linux STM32 Sensor Gateway](https://github.com/simonanwork-ui/linux-stm32-sensor-gateway/tree/gateway-v1) consumes V1 frames in C.
 
-**Start here** · [Build and run](#quick-start) · [Board measurements and limitations](docs/VALIDATION.md) · [Task implementation](Core/Src/app_tasks.c) · [State transitions](Core/Inc/sensor_state.h)
+**Start here** · [Build and run](#quick-start) · [Board measurements and limitations](docs/VALIDATION.md) · [Formulas and worked examples](docs/ALGORITHMS.md) · [Task implementation](Core/Src/app_tasks.c) · [State transitions](Core/Inc/sensor_state.h)
 
 ## Architecture
 
