@@ -25,6 +25,7 @@
 #include "UART.h"
 #include "DHT11.h"
 #include "MPU6050.h"
+#include "sensor_state.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -34,9 +35,10 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+#define P0_DHT_WORDS 128
 #define EVT_DHT11_OK          (1 << 0)
 #define EVT_MPU6050_OK        (1 << 1)
-#define EVT_UART_OK           (1 << 2)
+#define EVT_EVALUATOR_OK           (1 << 2)
 #define EVT_WARNING_OK        (1 << 3)
 
 #define EVT_DHT11_ERROR       (1 << 4)
@@ -48,12 +50,6 @@
 
 
 
-#define WARN_REASON_NONE        0
-#define WARN_REASON_TEMP_HIGH   (1 << 0)
-#define WARN_REASON_PITCH_HIGH  (1 << 1)
-#define WARN_REASON_PITCH_LOW   (1 << 2)
-#define WARN_REASON_ROLL_HIGH   (1 << 3)
-#define WARN_REASON_ROLL_LOW    (1 << 4)
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -69,11 +65,10 @@ TIM_HandleTypeDef htim2;
 
 UART_HandleTypeDef huart1;
 EventGroupHandle_t systemEventGroupHandle;
-EventBits_t eventA;
 
 osThreadId TaskDHT11Handle;
 osThreadId TaskMPU6050Handle;
-osThreadId TaskUARTHandle;
+osThreadId TaskEvaluatorHandle;
 osThreadId TaskWarningHandle;
 osThreadId TaskMonitorHandle;
 osMailQId myQueue01Handle;
@@ -93,7 +88,7 @@ static void MX_USART1_UART_Init(void);
 static void MX_I2C1_Init(void);
 void DHT11_data(void const * argument);
 void MPU6050_data(void const * argument);
-void UART_data(void const * argument);
+void SensorEvaluator(void const * argument);
 void Warning_task(void const * argument);
 void Monitor_task(void const * argument);
 void Telemetry_task(void const * argument);
@@ -103,41 +98,132 @@ void Telemetry_task(void const * argument);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
-
-typedef enum
+/* Retain the fault in SRAM for SWD. No allocation, printf or RTOS calls here. */
+volatile uint32_t p0Fault;
+TaskHandle_t volatile p0FaultTask;
+static void P0_Stop(const char *msg)
 {
-	SENSOR_DHT11,
-	SENSOR_MPU6050
-}SensorType_t;
+    __disable_irq();
+    GPIOA->BSRR = GPIO_PIN_7 | ((uint32_t)GPIO_PIN_5 << 16);
+    while (*msg)
+    {
+        uint32_t limit = 100000U;
+        while (!(USART1->SR & USART_SR_TXE) && --limit) {}
+        if (!limit) break;
+        USART1->DR = (uint8_t)*msg++;
+    }
+    for (;;) { __NOP(); }
+}
 
-typedef struct
-	{
-		SensorType_t type;
-		float temp;
-		float hum;
-		float pitch;
-		float roll;
-}SensorData_t;
+void vApplicationStackOverflowHook(TaskHandle_t task, char *name)
+{
+    (void)name;
+    p0FaultTask = task;
+    p0Fault = 1;
+    P0_Stop(task == TaskDHT11Handle ? "\r\nP0_STOP STACK DHT11\r\n" :
+            task == TaskTelemetryHandle ? "\r\nP0_STOP STACK Telemetry\r\n" :
+            task == TaskMonitorHandle ? "\r\nP0_STOP STACK Monitor\r\n" :
+            task == TaskEvaluatorHandle ? "\r\nP0_STOP STACK Logger\r\n" :
+            task == TaskWarningHandle ? "\r\nP0_STOP STACK Alert\r\n" :
+            task == TaskMPU6050Handle ? "\r\nP0_STOP STACK MPU6050\r\n" :
+            "\r\nP0_STOP STACK unknown\r\n");
+}
 
-volatile uint32_t hbDHT11 = 0;
-volatile uint32_t hbMPU6050 = 0;
-volatile uint32_t hbLogger = 0;
-volatile uint32_t hbAlert = 0;
+void vApplicationMallocFailedHook(void)
+{
+    p0Fault = 2;
+    P0_Stop("\r\nP0_STOP MALLOC\r\n");
+}
 
-volatile uint32_t warnCount = 0;
-volatile uint32_t lastAlertTick = 0;
-volatile uint8_t latestWarnReason = WARN_REASON_NONE;
 
-volatile float latestTemp = 0.0f;
-volatile float latestHum = 0.0f;
-volatile float latestPitch = 0.0f;
-volatile float latestRoll = 0.0f;
-volatile uint8_t latestWarning = 0;
+static osMutexId snapshotLock;
+static Snapshot published;
+static volatile uint32_t producerSeq[2];
+static volatile uint32_t mailAllocErrors, mailPutErrors, mailFreeErrors, alarmMerged;
+static volatile uint32_t dhtErrors, dhtLastStatus, missedFrames;
+static volatile uint32_t monitorLate;
 
-volatile uint8_t dht11DataOk = 0;
-volatile uint8_t mpu6050DataOk = 0;
+/* One writer per entry. Copy both fields together under a short critical section. */
+enum { DHT_TASK, MPU_TASK, EVAL_TASK, ALERT_TASK, MON_TASK, TX_TASK, TASKS };
+typedef struct { uint32_t tick, started; } Progress;
+static Progress progress[TASKS];
+static const uint32_t deadlines[TASKS] = {3000, 2500, 500, 3500, 7000, 2500};
 
+static void Beat(unsigned id)
+{
+    uint32_t now = xTaskGetTickCount();
+    taskENTER_CRITICAL();
+    progress[id].tick = now;
+    progress[id].started = 1;
+    taskEXIT_CRITICAL();
+}
+
+static const char *Health(unsigned id)
+{
+    Progress p;
+    taskENTER_CRITICAL();
+    p = progress[id];
+    taskEXIT_CRITICAL();
+    if (!p.started) return xTaskGetTickCount() > deadlines[id] ? "ERROR" : "STARTING";
+    return xTaskGetTickCount() - p.tick <= deadlines[id] ? "OK" : "ERROR";
+}
+
+static void Require(int ok, uint32_t code)
+{
+    if (!ok) {
+        p0Fault = code;
+        P0_Stop("\r\nP0_STOP INIT_OR_LOCK\r\n");
+    }
+}
+
+/* No queue wait, I/O or formatting under this mutex. */
+static void CopySnapshot(Snapshot *out, const Snapshot *in)
+{
+    Require(osMutexWait(snapshotLock, 20) == osOK, 30);
+    *out = *in;
+    Require(osMutexRelease(snapshotLock) == osOK, 31);
+}
+
+static void MailError(volatile uint32_t *counter)
+{
+    taskENTER_CRITICAL();
+    ++*counter;
+    taskEXIT_CRITICAL();
+    /* Sticky since boot, independent of current sensor health. */
+    xEventGroupSetBits(systemEventGroupHandle, EVT_QUEUE_ERROR);
+}
+
+static void ReturnBlock(SensorData_t *block)
+{
+    if (osMailFree(myQueue01Handle, block) != osOK) MailError(&mailFreeErrors);
+}
+
+static void SendReading(SensorType_t id, uint32_t valid, float a, float b)
+{
+    const EventBits_t ok = id == SENSOR_DHT11 ? EVT_DHT11_OK : EVT_MPU6050_OK;
+    const EventBits_t err = id == SENSOR_DHT11 ? EVT_DHT11_ERROR : EVT_MPU6050_ERROR;
+    uint32_t tick = xTaskGetTickCount();
+    uint32_t seq = ++producerSeq[id];
+    SensorData_t *block;
+    xEventGroupClearBits(systemEventGroupHandle, valid ? err : ok);
+    xEventGroupSetBits(systemEventGroupHandle, valid ? ok : err);
+    block = osMailAlloc(myQueue01Handle, 0);
+    if (!block) {
+        MailError(&mailAllocErrors);
+        return;
+    }
+    block->type = id;
+    block->tick = tick;
+    block->seq = seq;
+    block->valid = valid;
+    block->a = a;
+    block->b = b;
+    /* Until put succeeds the producer still owns this block. */
+    if (osMailPut(myQueue01Handle, block) != osOK) {
+        ReturnBlock(block);
+        MailError(&mailPutErrors);
+    }
+}
 /* USER CODE END 0 */
 
 /**
@@ -171,12 +257,13 @@ int main(void)
   MX_GPIO_Init();
   MX_TIM1_Init();
   MX_TIM2_Init();
+  DHT11_TimingInit();
   MX_USART1_UART_Init();
   MX_I2C1_Init();
   /* USER CODE BEGIN 2 */
-	HAL_TIM_Base_Start_IT(&htim1);
-	HAL_TIM_Base_Start_IT(&htim2);
-	MPU6050_Init();
+	Require(HAL_TIM_Base_Start_IT(&htim1) == HAL_OK, 23);
+	Require(HAL_TIM_Base_Start_IT(&htim2) == HAL_OK, 24);
+
   /* USER CODE END 2 */
 
   /* Create the mutex(es) */
@@ -185,14 +272,18 @@ int main(void)
   myMutex01Handle = osMutexCreate(osMutex(myMutex01));
 
   /* USER CODE BEGIN RTOS_MUTEX */
-  /* add mutexes, ... */
+  Require(myMutex01Handle != NULL, 10);
+  osMutexDef(sensorSnapshot);
+  snapshotLock = osMutexCreate(osMutex(sensorSnapshot));
+  Require(snapshotLock != NULL, 11);
   /* USER CODE END RTOS_MUTEX */
 
   /* Create the semaphores(s) */
   /* definition and creation of myBinarySem01 */
   osSemaphoreDef(myBinarySem01);
   myBinarySem01Handle = osSemaphoreCreate(osSemaphore(myBinarySem01), 1);
-	osSemaphoreWait(myBinarySem01Handle, 0);
+  Require(myBinarySem01Handle != NULL, 12);
+  Require(osSemaphoreWait(myBinarySem01Handle, 0) == osOK, 13);
   /* USER CODE BEGIN RTOS_SEMAPHORES */
   /* add semaphores, ... */
   /* USER CODE END RTOS_SEMAPHORES */
@@ -207,43 +298,47 @@ int main(void)
   myQueue01Handle = osMailCreate(osMailQ(myQueue01), NULL);
 
   /* USER CODE BEGIN RTOS_QUEUES */
-  /* add queues, ... */
+  Require(myQueue01Handle != NULL, 14);
   /* USER CODE END RTOS_QUEUES */
 
   /* Create the thread(s) */
   /* definition and creation of TaskDHT11 */
-  osThreadDef(TaskDHT11, DHT11_data, osPriorityNormal, 1, 128);
+  osThreadDef(TaskDHT11, DHT11_data, osPriorityNormal, 1, P0_DHT_WORDS);
   TaskDHT11Handle = osThreadCreate(osThread(TaskDHT11), NULL);
+  Require(TaskDHT11Handle != NULL, 15);
 
   /* definition and creation of TaskMPU6050 */
   osThreadDef(TaskMPU6050, MPU6050_data, osPriorityHigh, 1, 128);
   TaskMPU6050Handle = osThreadCreate(osThread(TaskMPU6050), NULL);
+  Require(TaskMPU6050Handle != NULL, 16);
 
-  /* definition and creation of TaskUART */
-  osThreadDef(TaskUART, UART_data, osPriorityAboveNormal, 1, 258);
-  TaskUARTHandle = osThreadCreate(osThread(TaskUART), NULL);
+  /* definition and creation of TaskEvaluator */
+  osThreadDef(TaskEvaluator, SensorEvaluator, osPriorityAboveNormal, 1, 258);
+  TaskEvaluatorHandle = osThreadCreate(osThread(TaskEvaluator), NULL);
+  Require(TaskEvaluatorHandle != NULL, 17);
 
   /* definition and creation of TaskWarning */
   osThreadDef(TaskWarning, Warning_task, osPriorityRealtime, 1, 128);
   TaskWarningHandle = osThreadCreate(osThread(TaskWarning), NULL);
+  Require(TaskWarningHandle != NULL, 18);
 
 	osThreadDef(TaskMonitor, Monitor_task, osPriorityNormal, 1, 256);
   TaskMonitorHandle = osThreadCreate(osThread(TaskMonitor), NULL);
+  Require(TaskMonitorHandle != NULL, 19);
 
   osThreadDef(TaskTelemetry, Telemetry_task, osPriorityNormal, 1, 256);
   TaskTelemetryHandle = osThreadCreate(osThread(TaskTelemetry), NULL);
+  Require(TaskTelemetryHandle != NULL, 20);
 
   /* USER CODE BEGIN RTOS_THREADS */
 	systemEventGroupHandle = xEventGroupCreate();
-	if(systemEventGroupHandle == NULL)
-		{
-			Error_Handler();
-		}
+	Require(systemEventGroupHandle != NULL, 21);
   /* add threads, ... */
   /* USER CODE END RTOS_THREADS */
 
   /* Start scheduler */
   osKernelStart();
+  Require(0, 22);
 
   /* We should never get here as control is now taken by the scheduler */
 
@@ -472,9 +567,16 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1|GPIO_PIN_5|GPIO_PIN_7, GPIO_PIN_RESET);
-  /*Configure GPIO pins : PA1 PA5 */
-  GPIO_InitStruct.Pin = GPIO_PIN_1|GPIO_PIN_5|GPIO_PIN_7;
+  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_7, GPIO_PIN_SET);
+  HAL_GPIO_WritePin(GPIOA, GPIO_PIN_5, GPIO_PIN_RESET);
+  /* Keep DHT11 DATA idle high until the first intentional LOW pulse. */
+  GPIO_InitStruct.Pin = GPIO_PIN_1;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : PA5 PA7 */
+  GPIO_InitStruct.Pin = GPIO_PIN_5|GPIO_PIN_7;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
@@ -505,54 +607,37 @@ static void MX_GPIO_Init(void)
 /* USER CODE END Header_DHT11_data */
 void DHT11_data(void const * argument)
 {
-    SensorData_t *data;
-    uint8_t dhtOk;
+    DHT_Status_t status;
     uint8_t checksumCalc;
+
+    /* Let the sensor stabilize before the first start pulse. */
+    osDelay(1500);
 
     while(1)
     {
+        DHT11_StartLow();
+        osDelay(20);
+
         vTaskSuspendAll();
-        dhtOk = DHT11_Handle();
+        status = DHT11_Handle();
         xTaskResumeAll();
 
-        hbDHT11 = (uint32_t)xTaskGetTickCount();
-
-        checksumCalc = (uint8_t)(int_Hum + float_Hum + int_Tem + float_Tem);
-
-        if(dhtOk &&
-           (CheckSum == checksumCalc) &&
-           (int_Tem <= 50) &&
-           (int_Hum <= 100))
+        if (status == DHT_OK)
         {
-            latestTemp = int_Tem + float_Tem / 10.0f;
-            latestHum  = int_Hum + float_Hum / 10.0f;
-            dht11DataOk = 1;
-
-            xEventGroupSetBits(systemEventGroupHandle, EVT_DHT11_OK);
-            xEventGroupClearBits(systemEventGroupHandle, EVT_DHT11_ERROR);
-
-            data = osMailAlloc(myQueue01Handle, 100);
-            if(data != NULL)
-            {
-                data->type = SENSOR_DHT11;
-                data->temp = latestTemp;
-                data->hum = latestHum;
-                data->pitch = 0;
-                data->roll = 0;
-                osMailPut(myQueue01Handle, data);
-            }
-            else
-            {
-                xEventGroupSetBits(systemEventGroupHandle, EVT_QUEUE_ERROR);
-            }
+            checksumCalc = (uint8_t)(int_Hum + float_Hum + int_Tem + float_Tem);
+            if (CheckSum != checksumCalc)
+                status = DHT_ERR_CHECKSUM_MISMATCH;
+            else if (int_Tem > 50 || int_Hum > 100)
+                status = DHT_ERR_RANGE;
         }
+
+        Beat(DHT_TASK);
+        dhtLastStatus = status;
+        if (status != DHT_OK) ++dhtErrors;
+        if (status == DHT_OK)
+            SendReading(SENSOR_DHT11, 1, int_Tem + float_Tem / 10.0f, int_Hum + float_Hum / 10.0f);
         else
-        {
-            dht11DataOk = 0;
-            xEventGroupClearBits(systemEventGroupHandle, EVT_DHT11_OK);
-            xEventGroupSetBits(systemEventGroupHandle, EVT_DHT11_ERROR);
-        }
-
+            SendReading(SENSOR_DHT11, 0, 0, 0);
         osDelay(1000);
     }
 }
@@ -566,226 +651,91 @@ void DHT11_data(void const * argument)
 /* USER CODE END Header_MPU6050_data */
 void MPU6050_data(void const * argument)
 {
-    SensorData_t *data;
+    uint8_t online = 0;
+    uint8_t retry = 0;
 
     while(1)
     {
-        hbMPU6050++;
+        Beat(MPU_TASK);
 
-        if(MPU6050_ReadG() && MPU6050_ReadA())
+        if (!online)
+        {
+            /* Only reset the peripheral on a delayed retry. */
+            if (retry)
+            {
+                if (HAL_I2C_DeInit(&hi2c1) != HAL_OK ||
+                    HAL_I2C_Init(&hi2c1) != HAL_OK)
+                {
+                    SendReading(SENSOR_MPU6050, 0, 0, 0);
+                    osDelay(1000);
+                    continue;
+                }
+            }
+            online = MPU6050_Init();
+            if (online)
+            {
+                osDelay(100);
+                continue;
+            }
+        }
+
+        if (online && MPU6050_ReadG() && MPU6050_ReadA())
         {
             filter(AX, AY, AZ, GX, GY, GZ);
 
-            latestPitch = pitch;
-            latestRoll  = roll;
-            mpu6050DataOk = 1;
-
-            xEventGroupSetBits(systemEventGroupHandle, EVT_MPU6050_OK);
-            xEventGroupClearBits(systemEventGroupHandle, EVT_MPU6050_ERROR);
-
-            data = osMailAlloc(myQueue01Handle, 100);
-            if(data != NULL)
-            {
-                data->type = SENSOR_MPU6050;
-                data->pitch = latestPitch;
-                data->roll = latestRoll;
-                data->temp = 0;
-                data->hum = 0;
-                osMailPut(myQueue01Handle, data);
-            }
-            else
-            {
-                xEventGroupSetBits(systemEventGroupHandle, EVT_QUEUE_ERROR);
-            }
+            SendReading(SENSOR_MPU6050, 1, pitch, roll);
         }
         else
         {
-            latestPitch = 0.0f;
-            latestRoll  = 0.0f;
-            mpu6050DataOk = 0;
-
-            xEventGroupClearBits(systemEventGroupHandle, EVT_MPU6050_OK);
-            xEventGroupSetBits(systemEventGroupHandle, EVT_MPU6050_ERROR);
-
-            HAL_I2C_DeInit(&hi2c1);
-            HAL_I2C_Init(&hi2c1);
-            MPU6050_Init();
-
-            osDelay(200);
+            SendReading(SENSOR_MPU6050, 0, 0, 0);
+            online = 0;
+            retry = 1;
+            osDelay(1000);
+            continue;
         }
 
         osDelay(20);
     }
 }
 
-/* USER CODE BEGIN Header_UART_data */
-/**
-* @brief Function implementing the TaskUART thread.
-* @param argument: Not used
-* @retval None
-*/
-#define TEMP_LIMIT_ON     40.0f
-#define TEMP_LIMIT_OFF    38.0f
-
-#define TILT_LIMIT_ON     35.0f
-#define TILT_LIMIT_OFF    30.0f
-
-/* USER CODE END Header_UART_data */
-void UART_data(void const * argument)
+/* USER CODE BEGIN Header_SensorEvaluator */
+void SensorEvaluator(void const *argument)
 {
-  /* USER CODE BEGIN UART_data */
-    osEvent event;
-    SensorData_t *receiver;
-    SensorData_t LatestData = {SENSOR_DHT11, 0, 0, 0, 0};
-    uint8_t warningActive = 0;
-    uint8_t systemReadyPrinted = 0;
-
-    xEventGroupSetBits(systemEventGroupHandle, EVT_UART_OK);
-
-    while(1)
-    {
-        hbLogger++;
-
-        event = osMailGet(myQueue01Handle, 10);
-        if(event.status == osEventMail)
-        {
-            receiver = event.value.p;
-
-            if(receiver->type == SENSOR_DHT11)
-            {
-                LatestData.temp = receiver->temp;
-                LatestData.hum  = receiver->hum;
-            }
-            else if(receiver->type == SENSOR_MPU6050)
-            {
-                LatestData.pitch = receiver->pitch;
-                LatestData.roll  = receiver->roll;
-            }
-
-            osMailFree(myQueue01Handle, receiver);
+    Snapshot current = {0};
+    uint32_t wasReady = 0;
+    xEventGroupSetBits(systemEventGroupHandle, EVT_EVALUATOR_OK);
+    for (;;) {
+        osEvent ev = osMailGet(myQueue01Handle, 10);
+        uint32_t now = xTaskGetTickCount();
+        uint32_t previous = current.reason;
+        int rising = 0;
+        uint32_t ready;
+        Beat(EVAL_TASK);
+        Expire(&current, now);
+        if (ev.status == osEventMail) {
+            SensorData_t *m = ev.value.p;
+            rising = Evaluate(&current, m, now);
+            ReturnBlock(m);
         }
-
-        eventA = xEventGroupGetBits(systemEventGroupHandle);
-
-        if(systemReadyPrinted == 0)
-        {
-            if((eventA & EVT_DHT11_OK) &&
-               (eventA & EVT_MPU6050_OK) &&
-               (eventA & EVT_UART_OK) &&
-               (eventA & EVT_WARNING_OK))
-            {
-                xEventGroupSetBits(systemEventGroupHandle, EVT_SYSTEM_READY);
-
-                mPrint("SYSTEM READY\r\n");
-                mPrint("DHT11 OK\r\n");
-                mPrint("MPU6050 OK\r\n");
-                mPrint("UART TASK OK\r\n");
-                mPrint("WARNING TASK OK\r\n");
-
-                systemReadyPrinted = 1;
-            }
+        if (rising) {
+            /* One running burst plus one pending burst. Extra edges coalesce. */
+            if (osSemaphoreRelease(myBinarySem01Handle) != osOK) ++alarmMerged;
         }
-
-        if(eventA & EVT_DHT11_ERROR)
-        {
-            mPrint("ERROR: DHT11 READ/CHECKSUM ERROR\r\n");
-            xEventGroupClearBits(systemEventGroupHandle, EVT_DHT11_ERROR);
+        if (previous != current.reason) {
+            if (current.reason) xEventGroupSetBits(systemEventGroupHandle, EVT_WARNING_ACTIVE);
+            else xEventGroupClearBits(systemEventGroupHandle, EVT_WARNING_ACTIVE);
         }
-
-        if(eventA & EVT_MPU6050_ERROR)
-        {
-            mPrint("ERROR: MPU6050 I2C READ ERROR\r\n");
-            xEventGroupClearBits(systemEventGroupHandle, EVT_MPU6050_ERROR);
+        ready = current.source[0].valid && current.source[1].valid &&
+                (xEventGroupGetBits(systemEventGroupHandle) & EVT_WARNING_OK);
+        if (ready != wasReady) {
+            if (ready) xEventGroupSetBits(systemEventGroupHandle, EVT_SYSTEM_READY);
+            else xEventGroupClearBits(systemEventGroupHandle, EVT_SYSTEM_READY);
+            wasReady = ready;
         }
-
-        if(eventA & EVT_QUEUE_ERROR)
-        {
-            mPrint("ERROR: MAIL QUEUE ALLOC FAILED\r\n");
-            xEventGroupClearBits(systemEventGroupHandle, EVT_QUEUE_ERROR);
-        }
-
-        uint8_t warningOnCondition =
-            ((LatestData.temp >= TEMP_LIMIT_ON) ||
-             (LatestData.pitch >= TILT_LIMIT_ON) ||
-             (LatestData.pitch <= -TILT_LIMIT_ON) ||
-             (LatestData.roll  >= TILT_LIMIT_ON) ||
-             (LatestData.roll  <= -TILT_LIMIT_ON));
-
-        uint8_t warningOffCondition =
-            ((LatestData.temp <= TEMP_LIMIT_OFF) &&
-             (LatestData.pitch <= TILT_LIMIT_OFF) &&
-             (LatestData.pitch >= -TILT_LIMIT_OFF) &&
-             (LatestData.roll  <= TILT_LIMIT_OFF) &&
-             (LatestData.roll  >= -TILT_LIMIT_OFF));
-
-        if(warningActive == 0 && warningOnCondition)
-        {
-            warningActive = 1;
-
-            latestWarnReason = WARN_REASON_NONE;
-
-            if(LatestData.temp >= TEMP_LIMIT_ON)
-            {
-                latestWarnReason |= WARN_REASON_TEMP_HIGH;
-            }
-
-            if(LatestData.pitch >= TILT_LIMIT_ON)
-            {
-                latestWarnReason |= WARN_REASON_PITCH_HIGH;
-            }
-
-            if(LatestData.pitch <= -TILT_LIMIT_ON)
-            {
-                latestWarnReason |= WARN_REASON_PITCH_LOW;
-            }
-
-            if(LatestData.roll >= TILT_LIMIT_ON)
-            {
-                latestWarnReason |= WARN_REASON_ROLL_HIGH;
-            }
-
-            if(LatestData.roll <= -TILT_LIMIT_ON)
-            {
-                latestWarnReason |= WARN_REASON_ROLL_LOW;
-            }
-
-            warnCount++;
-            lastAlertTick = (uint32_t)xTaskGetTickCount();
-
-            xEventGroupSetBits(systemEventGroupHandle, EVT_WARNING_ACTIVE);
-
-            mPrint("WARNING ACTIVE\r\n");
-            mPrint("Reason code = %u\r\n", latestWarnReason);
-            mPrint("Temp = %f   Hum = %f\r\n", LatestData.temp, LatestData.hum);
-            mPrint("Pitch = %f   Roll = %f\r\n", LatestData.pitch, LatestData.roll);
-
-            osStatus semStatus = osSemaphoreRelease(myBinarySem01Handle);
-
-            if(semStatus == osOK)
-            {
-                mPrint("\nWARNING SEMAPHORE RELEASE OK\r\n");
-            }
-            else
-            {
-                mPrint("WARNING SEMAPHORE RELEASE FAIL\r\n");
-            }
-        }
-        else if(warningActive == 1 && warningOffCondition)
-        {
-            warningActive = 0;
-            latestWarnReason = WARN_REASON_NONE;
-
-            xEventGroupClearBits(systemEventGroupHandle, EVT_WARNING_ACTIVE);
-
-            mPrint("WARNING CLEARED\r\n");
-            mPrint("System OK\r\n");
-        }
+        CopySnapshot(&published, &current);
     }
-  /* USER CODE END UART_data */
 }
-
-
-  /* USER CODE END UART_data */
+/* USER CODE END SensorEvaluator */
 
 /* USER CODE BEGIN Header_Warning_task */
 /**
@@ -808,12 +758,12 @@ void Warning_task(void const * argument)
   /* Infinite loop */
   while(1)
   {
-		hbAlert++;
+		Beat(ALERT_TASK);
     if(osSemaphoreWait(myBinarySem01Handle, 1000) == osOK)
         {
-					xEventGroupSetBits(systemEventGroupHandle,EVT_WARNING_ACTIVE);
           for(int i = 0; i < 10; i++)
       {
+        Beat(ALERT_TASK);
         BUZZER_ON();
 				LED_ON();
         osDelay(100);
@@ -827,156 +777,74 @@ void Warning_task(void const * argument)
   /* USER CODE END Warning_task */
 }
 
-/* USER CODE END Header_Monitor_task */
-void Monitor_task(void const * argument)
+/* USER CODE BEGIN Header_Monitor_task */
+void Monitor_task(void const *argument)
 {
-  /* USER CODE BEGIN Monitor_task */
-	uint32_t lastHbDHT11 = 0;
-    uint32_t lastHbMPU6050 = 0;
-    uint32_t lastHbLogger = 0;
-    uint32_t lastHbAlert = 0;
-
-    while(1)
-    {
-        uint32_t tickMs;
-        uint32_t heapFree;
-
-        uint32_t dhtStack;
-        uint32_t mpuStack;
-        uint32_t loggerStack;
-        uint32_t alertStack;
-        uint32_t monitorStack;
-
-        const char *dhtAlive;
-        const char *mpuAlive;
-        const char *loggerAlive;
-        const char *alertAlive;
-        const char *monitorAlive;
-
-        uint32_t nowHbDHT11;
-        uint32_t nowHbMPU6050;
-        uint32_t nowHbLogger;
-        uint32_t nowHbAlert;
-
-        uint32_t lastAlertAgo;
-
-        tickMs = (uint32_t)xTaskGetTickCount();
-        heapFree = (uint32_t)xPortGetFreeHeapSize();
-
-        dhtStack = (uint32_t)uxTaskGetStackHighWaterMark((TaskHandle_t)TaskDHT11Handle);
-        mpuStack = (uint32_t)uxTaskGetStackHighWaterMark((TaskHandle_t)TaskMPU6050Handle);
-        loggerStack = (uint32_t)uxTaskGetStackHighWaterMark((TaskHandle_t)TaskUARTHandle);
-        alertStack = (uint32_t)uxTaskGetStackHighWaterMark((TaskHandle_t)TaskWarningHandle);
-        monitorStack = (uint32_t)uxTaskGetStackHighWaterMark((TaskHandle_t)TaskMonitorHandle);
-
-        nowHbDHT11 = hbDHT11;
-        nowHbMPU6050 = hbMPU6050;
-        nowHbLogger = hbLogger;
-        nowHbAlert = hbAlert;
-
-        if(nowHbDHT11 != lastHbDHT11)
-        {
-            dhtAlive = "OK";
-        }
-        else
-        {
-            dhtAlive = "ERROR";
-        }
-
-        if(nowHbMPU6050 != lastHbMPU6050)
-        {
-            mpuAlive = "OK";
-        }
-        else
-        {
-            mpuAlive = "ERROR";
-        }
-
-        if(nowHbLogger != lastHbLogger)
-        {
-            loggerAlive = "OK";
-        }
-        else
-        {
-            loggerAlive = "ERROR";
-        }
-
-        if(nowHbAlert != lastHbAlert)
-        {
-            alertAlive = "OK";
-        }
-        else
-        {
-            alertAlive = "ERROR";
-        }
-
-        monitorAlive = "OK";
-
-        lastHbDHT11 = nowHbDHT11;
-        lastHbMPU6050 = nowHbMPU6050;
-        lastHbLogger = nowHbLogger;
-        lastHbAlert = nowHbAlert;
-
-        if(lastAlertTick == 0)
-        {
-            lastAlertAgo = 0;
-        }
-        else
-        {
-            lastAlertAgo = tickMs - lastAlertTick;
-        }
-
+    static Snapshot diagnostic;
+    TickType_t base = xTaskGetTickCount();
+    for (;;) {
+        uint32_t now;
+        vTaskDelayUntil(&base, 5000);
+        Beat(MON_TASK);
+        CopySnapshot(&diagnostic, &published);
+        now = xTaskGetTickCount();
+        Expire(&diagnostic, now);
         mPrint("\r\n===== RTOS MONITOR =====\r\n");
-        mPrint("Tick: %lu ms\r\n", tickMs);
-        mPrint("Heap free: %lu bytes\r\n", heapFree);
-        mPrint("\r\n");
-
+        mPrint("Tick: %lu ms\r\n", (unsigned long)now);
+        mPrint("Heap free: %lu bytes\r\n", (unsigned long)xPortGetFreeHeapSize());
+        mPrint("P0 words=%u log=0 minHeap=%lu telemetry=%lu\r\n",
+               (unsigned)P0_DHT_WORDS, (unsigned long)xPortGetMinimumEverFreeHeapSize(),
+               (unsigned long)uxTaskGetStackHighWaterMark(TaskTelemetryHandle));
         mPrint("Task        StackLeft   Alive\r\n");
-        mPrint("DHT11       %lu         %s\r\n", dhtStack, dhtAlive);
-        mPrint("MPU6050     %lu         %s\r\n", mpuStack, mpuAlive);
-        mPrint("Logger      %lu         %s\r\n", loggerStack, loggerAlive);
-        mPrint("Alert       %lu         %s\r\n", alertStack, alertAlive);
-        mPrint("Monitor     %lu         %s\r\n", monitorStack, monitorAlive);
-        mPrint("\r\n");
-
-        mPrint("Warn count : %lu\r\n", warnCount);
-
-        if(lastAlertTick == 0)
-        {
-            mPrint("Last alert : none\r\n");
-        }
-        else
-        {
-            mPrint("Last alert : %lu ms ago\r\n", lastAlertAgo);
-        }
-
+        /* Keep the Logger label for the V1 dashboard. */
+        mPrint("DHT11       %lu         %s\r\n", (unsigned long)uxTaskGetStackHighWaterMark(TaskDHT11Handle), Health(DHT_TASK));
+        mPrint("MPU6050     %lu         %s\r\n", (unsigned long)uxTaskGetStackHighWaterMark(TaskMPU6050Handle), Health(MPU_TASK));
+        mPrint("Logger      %lu         %s\r\n", (unsigned long)uxTaskGetStackHighWaterMark(TaskEvaluatorHandle), Health(EVAL_TASK));
+        mPrint("Alert       %lu         %s\r\n", (unsigned long)uxTaskGetStackHighWaterMark(TaskWarningHandle), Health(ALERT_TASK));
+        mPrint("Monitor     %lu         %s\r\n", (unsigned long)uxTaskGetStackHighWaterMark(TaskMonitorHandle), monitorLate ? "ERROR" : "OK");
+        mPrint("Telemetry   %lu         %s\r\n", (unsigned long)uxTaskGetStackHighWaterMark(TaskTelemetryHandle), Health(TX_TASK));
+        mPrint("Warn count : %lu\r\n", (unsigned long)diagnostic.warnCount);
+        if (diagnostic.warnCount)
+            mPrint("Last alert : %lu ms ago\r\n", (unsigned long)(now - diagnostic.lastAlert));
+        else mPrint("Last alert : none\r\n");
+        mPrint("DHT seq=%lu valid=%u lastValid=%lu errors=%lu status=%lu\r\n",
+               (unsigned long)diagnostic.source[0].seq, (unsigned)diagnostic.source[0].valid,
+               (unsigned long)diagnostic.source[0].lastValid, (unsigned long)dhtErrors, (unsigned long)dhtLastStatus);
+        mPrint("MPU seq=%lu valid=%u lastValid=%lu\r\n", (unsigned long)diagnostic.source[1].seq,
+               (unsigned)diagnostic.source[1].valid, (unsigned long)diagnostic.source[1].lastValid);
+        mPrint("Mail allocFail=%lu putFail=%lu freeFail=%lu semFail=%lu\r\n",
+               (unsigned long)mailAllocErrors, (unsigned long)mailPutErrors,
+               (unsigned long)mailFreeErrors, (unsigned long)alarmMerged);
+        mPrint("TX lock=%lu length=%lu timeout=%lu error=%lu skipped=%lu\r\n",
+               (unsigned long)txLockFail, (unsigned long)txLengthFail, (unsigned long)txTimeout,
+               (unsigned long)txFail, (unsigned long)missedFrames);
         mPrint("========================\r\n");
-
-        osDelay(5000);
     }
+}
 
-  }
-
-
-
-void Telemetry_task(void const * argument)
+void Telemetry_task(void const *argument)
 {
-    while(1)
-    {
+    static Snapshot frame;
+    TickType_t base = xTaskGetTickCount();
+    for (;;) {
+        uint32_t now;
+        vTaskDelayUntil(&base, 1000);
+        Beat(TX_TASK);
+        CopySnapshot(&frame, &published);
+        now = xTaskGetTickCount();
+        Expire(&frame, now);
         mPrint("DATA:{\"temp\":%.1f,\"hum\":%.1f,\"pitch\":%.2f,\"roll\":%.2f,"
                "\"warn\":%lu,\"tick\":%lu,\"reason\":%u,"
                "\"dht11_data_ok\":%u,\"mpu6050_data_ok\":%u}\r\n",
-               latestTemp,
-               latestHum,
-               latestPitch,
-               latestRoll,
-               (unsigned long)warnCount,
-               (unsigned long)osKernelSysTick(),
-               latestWarnReason,
-               dht11DataOk,
-               mpu6050DataOk);
-
-        osDelay(1000);
+               frame.source[0].a, frame.source[0].b, frame.source[1].a, frame.source[1].b,
+               (unsigned long)frame.warnCount, (unsigned long)now, (unsigned)frame.reason,
+               (unsigned)frame.source[0].valid, (unsigned)frame.source[1].valid);
+        monitorLate = strcmp(Health(MON_TASK), "ERROR") == 0;
+        if (monitorLate) mPrint("ERROR: Monitor deadline\r\n");
+        /* Skip missed releases instead of bursting stale frames. */
+        now = (xTaskGetTickCount() - base) / 1000U;
+        missedFrames += now;
+        base += now * 1000U;
     }
 }
   /* USER CODE END Monitor_task */

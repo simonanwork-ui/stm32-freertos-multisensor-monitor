@@ -1,16 +1,30 @@
 #include "MPU6050.h"
 
+#define MPU_I2C_TIMEOUT_MS 5U
+
 int16_t ax=0,ay=0,az=0,gx=0,gy=0,gz=0;
 float AX,AY,AZ,GX,GY,GZ;
 float pitch=0;
 float roll=0;
+
+/* Allow STOP to finish, but avoid the HAL 25 ms BUSY wait on a stuck bus. */
+static uint8_t MPU6050_BusReady(void)
+{
+    uint32_t start = HAL_GetTick();
+    while (__HAL_I2C_GET_FLAG(&hi2c1, I2C_FLAG_BUSY) == SET)
+    {
+        if ((HAL_GetTick() - start) >= 2U) return 0;
+    }
+    return 1;
+}
 
 uint8_t MPU6050_Init(void)
 {
     uint8_t check = 0;
     uint8_t mData;
 
-    if(HAL_I2C_Mem_Read(&hi2c1, ADD, 0x75, 1, &check, 1, 50) != HAL_OK)
+    if (!MPU6050_BusReady()) return 0;
+    if(HAL_I2C_Mem_Read(&hi2c1, ADD, 0x75, 1, &check, 1, MPU_I2C_TIMEOUT_MS) != HAL_OK)
     {
         return 0;
     }
@@ -21,16 +35,20 @@ uint8_t MPU6050_Init(void)
     }
 
     mData = 0x00;
-    if(HAL_I2C_Mem_Write(&hi2c1, ADD, 0x6B, 1, &mData, 1, 50) != HAL_OK) return 0;
+    if (!MPU6050_BusReady()) return 0;
+    if(HAL_I2C_Mem_Write(&hi2c1, ADD, 0x6B, 1, &mData, 1, MPU_I2C_TIMEOUT_MS) != HAL_OK) return 0;
 
     mData = 0x07;
-    if(HAL_I2C_Mem_Write(&hi2c1, ADD, 0x19, 1, &mData, 1, 50) != HAL_OK) return 0;
+    if (!MPU6050_BusReady()) return 0;
+    if(HAL_I2C_Mem_Write(&hi2c1, ADD, 0x19, 1, &mData, 1, MPU_I2C_TIMEOUT_MS) != HAL_OK) return 0;
 
     mData = 0x00;
-    if(HAL_I2C_Mem_Write(&hi2c1, ADD, 0x1B, 1, &mData, 1, 50) != HAL_OK) return 0;
+    if (!MPU6050_BusReady()) return 0;
+    if(HAL_I2C_Mem_Write(&hi2c1, ADD, 0x1B, 1, &mData, 1, MPU_I2C_TIMEOUT_MS) != HAL_OK) return 0;
 
     mData = 0x00;
-    if(HAL_I2C_Mem_Write(&hi2c1, ADD, 0x1C, 1, &mData, 1, 50) != HAL_OK) return 0;
+    if (!MPU6050_BusReady()) return 0;
+    if(HAL_I2C_Mem_Write(&hi2c1, ADD, 0x1C, 1, &mData, 1, MPU_I2C_TIMEOUT_MS) != HAL_OK) return 0;
 
     return 1;
 }
@@ -39,7 +57,8 @@ uint8_t MPU6050_ReadG(void)
 {
     uint8_t mDataG[6] = {0};
 
-    if(HAL_I2C_Mem_Read(&hi2c1, ADD, 0x43, 1, mDataG, 6, 50) != HAL_OK)
+    if (!MPU6050_BusReady()) return 0;
+    if(HAL_I2C_Mem_Read(&hi2c1, ADD, 0x43, 1, mDataG, 6, MPU_I2C_TIMEOUT_MS) != HAL_OK)
     {
         return 0;
     }
@@ -59,7 +78,8 @@ uint8_t MPU6050_ReadA(void)
 {
     uint8_t mDataA[6] = {0};
 
-    if(HAL_I2C_Mem_Read(&hi2c1, ADD, 0x3B, 1, mDataA, 6, 50) != HAL_OK)
+    if (!MPU6050_BusReady()) return 0;
+    if(HAL_I2C_Mem_Read(&hi2c1, ADD, 0x3B, 1, mDataA, 6, MPU_I2C_TIMEOUT_MS) != HAL_OK)
     {
         return 0;
     }

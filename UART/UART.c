@@ -3,16 +3,22 @@
 
 extern osMutexId myMutex01Handle;
 
-/* Task context only. Serialize complete lines from logger, monitor and telemetry. */
+volatile uint32_t txLockFail, txLengthFail, txTimeout, txFail;
+
+/* Blocking TX only. The UART mutex spans formatting and the last byte. */
 void mPrint(const char *format, ...)
 {
-    char buff[256];
+    /* One buffer for all callers. Hold the mutex until blocking TX returns. */
+    static char buff[256];
     va_list args;
     int length;
 
     if (myMutex01Handle == NULL ||
-        osMutexWait(myMutex01Handle, osWaitForever) != osOK)
+        osMutexWait(myMutex01Handle, 100) != osOK)
     {
+        taskENTER_CRITICAL();
+        ++txLockFail;
+        taskEXIT_CRITICAL();
         return;
     }
 
@@ -22,8 +28,10 @@ void mPrint(const char *format, ...)
 
     if (length > 0 && (size_t)length < sizeof(buff))
     {
-        HAL_UART_Transmit(&huart1, (uint8_t *)buff, (uint16_t)length, 1000);
+        HAL_StatusTypeDef result = HAL_UART_Transmit(&huart1, (uint8_t *)buff, (uint16_t)length, 50);
+        if (result == HAL_TIMEOUT) ++txTimeout;
+        else if (result != HAL_OK) ++txFail;
     }
-    /* Drop an oversized line instead of transmitting truncated JSON. */
+    else ++txLengthFail;
     osMutexRelease(myMutex01Handle);
 }

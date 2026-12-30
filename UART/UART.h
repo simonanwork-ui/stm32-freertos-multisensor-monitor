@@ -6,6 +6,7 @@
 #include "stdint.h"
 #include "stm32f1xx_hal.h"
 
+extern volatile uint32_t txLockFail, txLengthFail, txTimeout, txFail;
 void mPrint(const char*fomart,...);
 extern UART_HandleTypeDef huart1;
 
