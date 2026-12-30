@@ -95,6 +95,18 @@ uint8_t MPU6050_ReadA(void)
     return 1;
 }
 
+/* Board-specific six-face fit in g and stationary gyro offsets in deg/s.
+   Apply once per fresh pair. Raw register readings remain available. */
+static void MPU6050_ApplyCalibration(void)
+{
+    AX = (AX - 0.031135f) / 0.995285f;
+    AY = (AY + 0.008540f) / 0.995620f;
+    AZ = (AZ - 0.117945f) / 1.010325f;
+    GX -= 2.008915f;
+    GY -= 0.103275f;
+    GZ += 1.348880f;
+}
+
 void MPU6050_UpdateTilt(uint32_t elapsedMs)
 {
     /* Preserve the V1 angle labels. Y tilt rotates around X, negative X around Y. */

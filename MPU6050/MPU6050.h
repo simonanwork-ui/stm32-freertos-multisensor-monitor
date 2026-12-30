@@ -11,5 +11,6 @@ extern float pitch, roll;
 uint8_t MPU6050_Init(void);
 uint8_t MPU6050_ReadG(void);
 uint8_t MPU6050_ReadA(void);
+void MPU6050_ApplyCalibration(void);
 void MPU6050_UpdateTilt(uint32_t elapsedMs);
 #endif

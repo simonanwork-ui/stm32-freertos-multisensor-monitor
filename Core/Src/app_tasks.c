@@ -21,16 +21,16 @@
 #define EVT_SYSTEM_READY      (1U << 7)
 #define EVT_WARNING_ACTIVE    (1U << 8)
 
-static EventGroupHandle_t systemEventGroupHandle;
+static EventGroupHandle_t systemEvents;
 
 static osThreadId TaskDHT11Handle;
 static osThreadId TaskMPU6050Handle;
 static osThreadId TaskEvaluatorHandle;
 static osThreadId TaskWarningHandle;
 static osThreadId TaskMonitorHandle;
-static osMailQId myQueue01Handle;
-osMutexId myMutex01Handle;
-static osSemaphoreId myBinarySem01Handle;
+static osMailQId sensorMailHandle;
+osMutexId uartTxMutexHandle;
+static osSemaphoreId alarmWakeHandle;
 static osThreadId TaskTelemetryHandle;
 
 static void DHT11_data(void const * argument);
@@ -84,6 +84,8 @@ static volatile uint32_t producerSeq[2];
 static volatile uint32_t mailAllocErrors, mailPutErrors, mailFreeErrors, alarmMerged;
 static volatile uint32_t dhtErrors, dhtLastStatus, missedFrames;
 static volatile uint32_t monitorLate;
+static uint32_t resetFlags;
+static volatile uint32_t mpuInitFail, mpuGyroFail, mpuAccelFail, i2cRestartFail;
 
 /* One writer per entry. Copy both fields together under a short critical section. */
 enum { DHT_TASK, MPU_TASK, EVAL_TASK, ALERT_TASK, MON_TASK, TX_TASK, TASKS };
@@ -118,6 +120,41 @@ static void Require(int ok, uint32_t code)
     }
 }
 
+/* Software-started STM32F1 IWDG. LSI / 128, 4000 counts.
+   A single supervisor services it every 5 s only on fresh progress.
+   An offline sensor still reports failed attempts and must not cause reboots. */
+static void WatchdogStart(void)
+{
+    uint32_t start = HAL_GetTick();
+    resetFlags = RCC->CSR;
+    RCC->CSR |= RCC_CSR_RMVF;
+    IWDG->KR = 0xCCCCU;
+    IWDG->KR = 0x5555U;
+    IWDG->PR = 5U;
+    IWDG->RLR = 3999U;
+    while (IWDG->SR != 0U) {
+        Require(HAL_GetTick() - start < 100U, 32);
+    }
+    IWDG->KR = 0xAAAAU;
+}
+
+static uint32_t WatchdogCheck(void)
+{
+    static uint32_t last[TASKS];
+    unsigned i;
+    uint32_t stalled = 0;
+    taskENTER_CRITICAL();
+    for (i = 0; i < TASKS; ++i) {
+        if (!progress[i].started || progress[i].tick == last[i] ||
+            xTaskGetTickCount() - progress[i].tick > deadlines[i])
+            stalled |= 1UL << i;
+        last[i] = progress[i].tick;
+    }
+    taskEXIT_CRITICAL();
+    if (!stalled) IWDG->KR = 0xAAAAU;
+    return stalled;
+}
+
 /* No queue wait, I/O or formatting under this mutex. */
 static void CopySnapshot(Snapshot *out, const Snapshot *in)
 {
@@ -132,12 +169,12 @@ static void MailError(volatile uint32_t *counter)
     ++*counter;
     taskEXIT_CRITICAL();
     /* Sticky since boot, independent of current sensor health. */
-    xEventGroupSetBits(systemEventGroupHandle, EVT_QUEUE_ERROR);
+    xEventGroupSetBits(systemEvents, EVT_QUEUE_ERROR);
 }
 
 static void ReturnBlock(SensorData_t *block)
 {
-    if (osMailFree(myQueue01Handle, block) != osOK) MailError(&mailFreeErrors);
+    if (osMailFree(sensorMailHandle, block) != osOK) MailError(&mailFreeErrors);
 }
 
 static void SendReading(SensorType_t id, uint32_t valid, float a, float b)
@@ -147,9 +184,9 @@ static void SendReading(SensorType_t id, uint32_t valid, float a, float b)
     uint32_t tick = xTaskGetTickCount();
     uint32_t seq = ++producerSeq[id];
     SensorData_t *block;
-    xEventGroupClearBits(systemEventGroupHandle, valid ? err : ok);
-    xEventGroupSetBits(systemEventGroupHandle, valid ? ok : err);
-    block = osMailAlloc(myQueue01Handle, 0);
+    xEventGroupClearBits(systemEvents, valid ? err : ok);
+    xEventGroupSetBits(systemEvents, valid ? ok : err);
+    block = osMailAlloc(sensorMailHandle, 0);
     if (!block) {
         MailError(&mailAllocErrors);
         return;
@@ -161,7 +198,7 @@ static void SendReading(SensorType_t id, uint32_t valid, float a, float b)
     block->a = a;
     block->b = b;
     /* Until put succeeds the producer still owns this block. */
-    if (osMailPut(myQueue01Handle, block) != osOK) {
+    if (osMailPut(sensorMailHandle, block) != osOK) {
         ReturnBlock(block);
         MailError(&mailPutErrors);
     }
@@ -171,19 +208,19 @@ void App_Start(void)
 {
   Require(HAL_TIM_Base_Start_IT(&htim1) == HAL_OK, 23);
   Require(HAL_TIM_Base_Start_IT(&htim2) == HAL_OK, 24);
-  osMutexDef(myMutex01);
-  myMutex01Handle = osMutexCreate(osMutex(myMutex01));
-  Require(myMutex01Handle != NULL, 10);
+  osMutexDef(uartTxMutex);
+  uartTxMutexHandle = osMutexCreate(osMutex(uartTxMutex));
+  Require(uartTxMutexHandle != NULL, 10);
   osMutexDef(sensorSnapshot);
   snapshotLock = osMutexCreate(osMutex(sensorSnapshot));
   Require(snapshotLock != NULL, 11);
-  osSemaphoreDef(myBinarySem01);
-  myBinarySem01Handle = osSemaphoreCreate(osSemaphore(myBinarySem01), 1);
-  Require(myBinarySem01Handle != NULL, 12);
-  Require(osSemaphoreWait(myBinarySem01Handle, 0) == osOK, 13);
-  osMailQDef(myQueue01, 14, SensorData_t);
-  myQueue01Handle = osMailCreate(osMailQ(myQueue01), NULL);
-  Require(myQueue01Handle != NULL, 14);
+  osSemaphoreDef(alarmWake);
+  alarmWakeHandle = osSemaphoreCreate(osSemaphore(alarmWake), 1);
+  Require(alarmWakeHandle != NULL, 12);
+  Require(osSemaphoreWait(alarmWakeHandle, 0) == osOK, 13);
+  osMailQDef(sensorMail, 14, SensorData_t);
+  sensorMailHandle = osMailCreate(osMailQ(sensorMail), NULL);
+  Require(sensorMailHandle != NULL, 14);
   osThreadDef(TaskDHT11, DHT11_data, osPriorityNormal, 1, DHT_STACK_WORDS);
   TaskDHT11Handle = osThreadCreate(osThread(TaskDHT11), NULL);
   Require(TaskDHT11Handle != NULL, 15);
@@ -202,8 +239,9 @@ void App_Start(void)
   osThreadDef(TaskTelemetry, Telemetry_task, osPriorityNormal, 1, 256);
   TaskTelemetryHandle = osThreadCreate(osThread(TaskTelemetry), NULL);
   Require(TaskTelemetryHandle != NULL, 20);
-  systemEventGroupHandle = xEventGroupCreate();
-  Require(systemEventGroupHandle != NULL, 21);
+  systemEvents = xEventGroupCreate();
+  Require(systemEvents != NULL, 21);
+  WatchdogStart();
   osKernelStart();
   Require(0, 22);
 }
@@ -265,12 +303,14 @@ static void MPU6050_data(void const * argument)
                 if (HAL_I2C_DeInit(&hi2c1) != HAL_OK ||
                     HAL_I2C_Init(&hi2c1) != HAL_OK)
                 {
+                    ++i2cRestartFail;
                     SendReading(SENSOR_MPU6050, 0, 0, 0);
                     osDelay(1000);
                     continue;
                 }
             }
             online = MPU6050_Init();
+            if (!online) ++mpuInitFail;
             if (online)
             {
                 osDelay(100);
@@ -278,11 +318,19 @@ static void MPU6050_data(void const * argument)
             }
         }
 
-        if (online && MPU6050_ReadG() && MPU6050_ReadA())
+        if (online && !MPU6050_ReadG()) {
+            ++mpuGyroFail;
+            online = 0;
+        } else if (online && !MPU6050_ReadA()) {
+            ++mpuAccelFail;
+            online = 0;
+        }
+        if (online)
         {
             /* Unsigned subtraction also covers the 32-bit RTOS tick wrap. */
             uint32_t tick = xTaskGetTickCount();
             uint32_t elapsed = haveSample ? (tick - lastSample) * portTICK_PERIOD_MS : 0U;
+            MPU6050_ApplyCalibration();
             MPU6050_UpdateTilt(elapsed);
             lastSample = tick;
             haveSample = 1;
@@ -308,9 +356,9 @@ static void SensorEvaluator(void const *argument)
 {
     Snapshot current = {0};
     uint32_t wasReady = 0;
-    xEventGroupSetBits(systemEventGroupHandle, EVT_EVALUATOR_OK);
+    xEventGroupSetBits(systemEvents, EVT_EVALUATOR_OK);
     for (;;) {
-        osEvent ev = osMailGet(myQueue01Handle, 10);
+        osEvent ev = osMailGet(sensorMailHandle, 10);
         uint32_t now = xTaskGetTickCount();
         uint32_t previous = current.reason;
         int rising = 0;
@@ -324,17 +372,17 @@ static void SensorEvaluator(void const *argument)
         }
         if (rising) {
             /* One running burst plus one pending burst. Extra edges coalesce. */
-            if (osSemaphoreRelease(myBinarySem01Handle) != osOK) ++alarmMerged;
+            if (osSemaphoreRelease(alarmWakeHandle) != osOK) ++alarmMerged;
         }
         if (previous != current.reason) {
-            if (current.reason) xEventGroupSetBits(systemEventGroupHandle, EVT_WARNING_ACTIVE);
-            else xEventGroupClearBits(systemEventGroupHandle, EVT_WARNING_ACTIVE);
+            if (current.reason) xEventGroupSetBits(systemEvents, EVT_WARNING_ACTIVE);
+            else xEventGroupClearBits(systemEvents, EVT_WARNING_ACTIVE);
         }
         ready = current.source[0].valid && current.source[1].valid &&
-                (xEventGroupGetBits(systemEventGroupHandle) & EVT_WARNING_OK);
+                (xEventGroupGetBits(systemEvents) & EVT_WARNING_OK);
         if (ready != wasReady) {
-            if (ready) xEventGroupSetBits(systemEventGroupHandle, EVT_SYSTEM_READY);
-            else xEventGroupClearBits(systemEventGroupHandle, EVT_SYSTEM_READY);
+            if (ready) xEventGroupSetBits(systemEvents, EVT_SYSTEM_READY);
+            else xEventGroupClearBits(systemEvents, EVT_SYSTEM_READY);
             wasReady = ready;
         }
         CopySnapshot(&published, &current);
@@ -343,11 +391,11 @@ static void SensorEvaluator(void const *argument)
 static void Warning_task(void const *argument)
 {
     Alarm_Set(0);
-    xEventGroupSetBits(systemEventGroupHandle, EVT_WARNING_OK);
+    xEventGroupSetBits(systemEvents, EVT_WARNING_OK);
     for (;;) {
         unsigned i;
         Beat(ALERT_TASK);
-        if (osSemaphoreWait(myBinarySem01Handle, 1000) != osOK) continue;
+        if (osSemaphoreWait(alarmWakeHandle, 1000) != osOK) continue;
         for (i = 0; i < 10; ++i) {
             Beat(ALERT_TASK);
             Alarm_Set(1);
@@ -364,8 +412,10 @@ static void Monitor_task(void const *argument)
     TickType_t base = xTaskGetTickCount();
     for (;;) {
         uint32_t now;
+        uint32_t stalled;
         vTaskDelayUntil(&base, 5000);
         Beat(MON_TASK);
+        stalled = WatchdogCheck();
         CopySnapshot(&diagnostic, &published);
         now = xTaskGetTickCount();
         Expire(&diagnostic, now);
@@ -392,6 +442,12 @@ static void Monitor_task(void const *argument)
                (unsigned long)diagnostic.source[0].lastValid, (unsigned long)dhtErrors, (unsigned long)dhtLastStatus);
         mPrint("MPU seq=%lu valid=%u lastValid=%lu\r\n", (unsigned long)diagnostic.source[1].seq,
                (unsigned)diagnostic.source[1].valid, (unsigned long)diagnostic.source[1].lastValid);
+        mPrint("Watchdog reset=%u flags=%08lX stalled=%lu events=%lu\r\n",
+               (unsigned)((resetFlags & RCC_CSR_IWDGRSTF) != 0U), (unsigned long)resetFlags,
+               (unsigned long)stalled, (unsigned long)xEventGroupGetBits(systemEvents));
+        mPrint("IMU initFail=%lu gyroFail=%lu accelFail=%lu restartFail=%lu\r\n",
+               (unsigned long)mpuInitFail, (unsigned long)mpuGyroFail,
+               (unsigned long)mpuAccelFail, (unsigned long)i2cRestartFail);
         mPrint("Mail allocFail=%lu putFail=%lu freeFail=%lu semFail=%lu\r\n",
                (unsigned long)mailAllocErrors, (unsigned long)mailPutErrors,
                (unsigned long)mailFreeErrors, (unsigned long)alarmMerged);

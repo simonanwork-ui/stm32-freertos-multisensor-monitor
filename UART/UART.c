@@ -1,7 +1,7 @@
 #include "UART.h"
 #include "cmsis_os.h"
 
-extern osMutexId myMutex01Handle;
+extern osMutexId uartTxMutexHandle;
 
 volatile uint32_t txLockFail, txLengthFail, txTimeout, txFail;
 
@@ -13,8 +13,8 @@ void mPrint(const char *format, ...)
     va_list args;
     int length;
 
-    if (myMutex01Handle == NULL ||
-        osMutexWait(myMutex01Handle, 100) != osOK)
+    if (uartTxMutexHandle == NULL ||
+        osMutexWait(uartTxMutexHandle, 100) != osOK)
     {
         taskENTER_CRITICAL();
         ++txLockFail;
@@ -33,5 +33,5 @@ void mPrint(const char *format, ...)
         else if (result != HAL_OK) ++txFail;
     }
     else ++txLengthFail;
-    osMutexRelease(myMutex01Handle);
+    osMutexRelease(uartTxMutexHandle);
 }
