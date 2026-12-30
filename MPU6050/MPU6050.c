@@ -94,13 +94,25 @@ uint8_t MPU6050_ReadA(void)
 
     return 1;
 }
-void filter(float AX, float AY, float AZ, float GX, float GY, float GZ)
-{
-    float dt = 0.02f;   // vì task MPU6050 osDelay(20)
 
+void MPU6050_UpdateTilt(uint32_t elapsedMs)
+{
+    /* Preserve the V1 angle labels. Y tilt rotates around X, negative X around Y. */
     float accPitch = atan2f(AY, sqrtf(AX * AX + AZ * AZ)) * 57.2958f;
     float accRoll  = atan2f(-AX, sqrtf(AY * AY + AZ * AZ)) * 57.2958f;
+    float dt, alpha;
 
-    pitch = 0.98f * (pitch + GY * dt) + 0.02f * accPitch;
-    roll  = 0.98f * (roll  + GX * dt) + 0.02f * accRoll;
+    /* Never integrate a stale rate across a reset or a gap beyond MPU freshness. */
+    if (elapsedMs == 0U || elapsedMs > 200U)
+    {
+        pitch = accPitch;
+        roll = accRoll;
+        return;
+    }
+
+    dt = (float)elapsedMs * 0.001f;
+    /* 0.98 s time constant preserves the nominal 0.98 weight at 20 ms. */
+    alpha = 0.98f / (0.98f + dt);
+    pitch = alpha * (pitch + GX * dt) + (1.0f - alpha) * accPitch;
+    roll  = alpha * (roll  + GY * dt) + (1.0f - alpha) * accRoll;
 }

@@ -653,6 +653,8 @@ void MPU6050_data(void const * argument)
 {
     uint8_t online = 0;
     uint8_t retry = 0;
+    uint8_t haveSample = 0;
+    uint32_t lastSample = 0;
 
     while(1)
     {
@@ -681,13 +683,19 @@ void MPU6050_data(void const * argument)
 
         if (online && MPU6050_ReadG() && MPU6050_ReadA())
         {
-            filter(AX, AY, AZ, GX, GY, GZ);
+            /* Unsigned subtraction also covers the 32-bit RTOS tick wrap. */
+            uint32_t tick = xTaskGetTickCount();
+            uint32_t elapsed = haveSample ? (tick - lastSample) * portTICK_PERIOD_MS : 0U;
+            MPU6050_UpdateTilt(elapsed);
+            lastSample = tick;
+            haveSample = 1;
 
             SendReading(SENSOR_MPU6050, 1, pitch, roll);
         }
         else
         {
             SendReading(SENSOR_MPU6050, 0, 0, 0);
+            haveSample = 0;
             online = 0;
             retry = 1;
             osDelay(1000);

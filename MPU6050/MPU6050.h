@@ -11,5 +11,5 @@ extern float pitch, roll;
 uint8_t MPU6050_Init(void);
 uint8_t MPU6050_ReadG(void);
 uint8_t MPU6050_ReadA(void);
-void filter(float AX, float AY, float AZ, float GX, float GY, float GZ);
+void MPU6050_UpdateTilt(uint32_t elapsedMs);
 #endif
