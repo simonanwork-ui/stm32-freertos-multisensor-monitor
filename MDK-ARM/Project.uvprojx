@@ -399,6 +399,21 @@
               <FileType>1</FileType>
               <FilePath>../Core/Src/main.c</FilePath>
             </File>
+          <File>
+              <FileName>app_tasks.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Core/Src/app_tasks.c</FilePath>
+            </File>
+          <File>
+              <FileName>alarm.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Core/Src/alarm.c</FilePath>
+            </File>
+          <File>
+              <FileName>telemetry.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Core/Src/telemetry.c</FilePath>
+            </File>
             <File>
               <FileName>freertos.c</FileName>
               <FileType>1</FileType>
