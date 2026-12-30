@@ -97,7 +97,7 @@ uint8_t MPU6050_ReadA(void)
 
 /* Board-specific six-face fit in g and stationary gyro offsets in deg/s.
    Apply once per fresh pair. Raw register readings remain available. */
-static void MPU6050_ApplyCalibration(void)
+void MPU6050_ApplyCalibration(void)
 {
     AX = (AX - 0.031135f) / 0.995285f;
     AY = (AY + 0.008540f) / 0.995620f;
