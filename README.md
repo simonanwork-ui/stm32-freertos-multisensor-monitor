@@ -83,7 +83,7 @@ The C8 target has 64 KiB Flash and 20 KiB SRAM. The configured FreeRTOS heap is 
 </tr>
 </table>
 
-These original graduation-project images document an earlier firmware baseline. They are not validation of the latest firmware revision. See [evidence notes](docs/EVIDENCE.md).
+These graduation-project images illustrate the original prototype and dashboard. For their provenance, see [prototype images](docs/PROTOTYPE.md); for the current measurements, see the [release validation](docs/VALIDATION.md).
 
 ## Quick start
 
@@ -100,7 +100,7 @@ These original graduation-project images document an earlier firmware baseline. 
 Windows PowerShell (replace COM5 with the enumerated port):
 
 ```powershell
-cd WedDataBoad
+cd WebDashboard
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
 $env:SERIAL_PORT = "COM5"
@@ -131,10 +131,10 @@ The dashboard distinguishes a connected HTTP server from a fresh UART frame. It 
 
 ## Validation
 
-[Validation report](docs/VALIDATION.md) covers the Keil build, board run, watchdog recovery, calibration, timing and host tests. The dashboard tests run without a serial adapter after installing its dependencies.
+[Validation report](docs/VALIDATION.md) covers the Keil build, board run, watchdog recovery, calibration, timing and host tests. [DHT11 scheduling measurements](docs/M1-DHT11-VALIDATION.md) document the earlier timing experiment and its original samples. The dashboard tests run without a serial adapter after installing its dependencies.
 
 ~~~powershell
-python -m unittest discover -s WedDataBoad/tests -v
+python -m unittest discover -s WebDashboard/tests -v
 ~~~
 
 The accelerometer coefficients and stationary gyro offsets belong to the tested module. Refit them in [MPU6050_ApplyCalibration](MPU6050/MPU6050.c) when changing hardware. The complementary filter estimates tilt under gravity. Linear acceleration can distort the result. Absolute angle accuracy remains unverified.
@@ -149,7 +149,7 @@ The accelerometer coefficients and stationary gyro offsets belong to the tested 
 | [alarm.c](Core/Src/alarm.c) / [telemetry.c](Core/Src/telemetry.c) | Output pins and V1 framing |
 | [DHT11](DHT11) / [MPU6050](MPU6050) / [UART](UART) | Device and transport code |
 | [MDK-ARM](MDK-ARM) | Keil project |
-| [WedDataBoad](WedDataBoad) | FastAPI server, browser dashboard and parser tests |
+| [WebDashboard](WebDashboard) | FastAPI server, browser dashboard and parser tests |
 
 ## Project context
 

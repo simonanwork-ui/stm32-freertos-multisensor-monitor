@@ -2,6 +2,10 @@
 
 The board ran the six-task firmware from `9dba842` with the DHT11 and MPU6050 attached. A separate instrumented image provided controlled failures. The [earlier firmware report](M4-BASELINE.md) covers the original memory and dispatch measurements.
 
+## DHT11 scheduling improvement
+
+The earlier M1 board experiment moved the 20 ms DHT11 start pulse outside the scheduler-suspended section. The measured mean duration fell from 24.40 ms to 3.99 ms (83.6% reduction); the final M1 run completed 100/100 DHT11 transactions. See [DHT11 timing measurements and raw captures](M1-DHT11-VALIDATION.md) for the tested revision, method, samples and limits. The M1 measurements are separate from the final dual-sensor run below.
+
 ## Continuous release run
 
 Keil rebuilt the Project target with 0 errors and 0 warnings. ST-Link verified the programmed image. The linker reported 31,044 bytes of code, 1,280 bytes of read-only data, 312 bytes of initialized data and 18,688 bytes of zero-initialized data. The static SRAM allocation includes the 15,360-byte RTOS heap.

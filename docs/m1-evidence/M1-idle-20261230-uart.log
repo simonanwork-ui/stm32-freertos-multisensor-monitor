@@ -1,0 +1,605 @@
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":0.0,"hum":0.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":1015,"reason":0,"dht11_data_ok":0,"mpu6050_data_ok":0}
+DHT11 sample=1 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.5,"hum":66.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":2025,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=2 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.0,"hum":66.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":3036,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=3 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.4,"hum":66.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":4047,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=4 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+
+===== RTOS MONITOR =====
+Tick: 5042 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       8         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DATA:{"temp":22.3,"hum":66.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":5058,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=5 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.8,"hum":66.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":6080,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=6 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.6,"hum":66.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":7091,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=7 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.1,"hum":66.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":8102,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=8 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.3,"hum":66.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":9113,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=9 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+
+===== RTOS MONITOR =====
+Tick: 10068 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       8         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DATA:{"temp":22.4,"hum":66.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":10124,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=10 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.6,"hum":66.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":11135,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=11 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.0,"hum":66.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":12146,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=12 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.9,"hum":66.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":13157,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=13 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.0,"hum":66.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":14168,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=14 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+
+===== RTOS MONITOR =====
+Tick: 15094 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       8         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DATA:{"temp":22.2,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":15179,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=15 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.2,"hum":66.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":16190,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=16 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.0,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":17201,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=17 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.1,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":18212,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=18 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.0,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":19223,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=19 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+
+===== RTOS MONITOR =====
+Tick: 20120 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       8         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DATA:{"temp":22.2,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":20234,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=20 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.0,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":21245,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=21 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.3,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":22256,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=22 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.8,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":23267,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=23 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.6,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":24278,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+
+===== RTOS MONITOR =====
+Tick: 25146 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       8         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DHT11 sample=24 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.7,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":25289,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=25 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.7,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":26300,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=26 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.0,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":27311,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=27 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.1,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":28322,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=28 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.5,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":29333,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+
+===== RTOS MONITOR =====
+Tick: 30176 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       8         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DHT11 sample=29 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.9,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":30344,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=30 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.3,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":31355,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.3,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":32366,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=31 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.1,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":33381,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=32 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.6,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":34392,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=33 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+
+===== RTOS MONITOR =====
+Tick: 35202 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       8         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DATA:{"temp":22.3,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":35403,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=34 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.7,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":36414,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=35 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.9,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":37425,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=36 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.1,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":38436,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=37 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.4,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":39447,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=38 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+
+===== RTOS MONITOR =====
+Tick: 40228 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       4         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DATA:{"temp":22.1,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":40458,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=39 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.2,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":41469,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=40 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.7,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":42480,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=41 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.8,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":43491,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=42 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.7,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":44502,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=43 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+
+===== RTOS MONITOR =====
+Tick: 45254 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       4         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DATA:{"temp":22.6,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":45513,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=44 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.2,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":46524,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=45 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.9,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":47535,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=46 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.2,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":48546,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=47 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.8,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":49557,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=48 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+
+===== RTOS MONITOR =====
+Tick: 50280 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       4         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DATA:{"temp":22.4,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":50568,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=49 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.0,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":51579,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=50 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.6,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":52590,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=51 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.6,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":53601,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=52 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.7,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":54612,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=53 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+
+===== RTOS MONITOR =====
+Tick: 55306 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       4         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DATA:{"temp":22.0,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":55623,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=54 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.4,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":56634,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=55 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.7,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":57645,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=56 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.6,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":58656,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=57 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.4,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":59667,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=58 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+
+===== RTOS MONITOR =====
+Tick: 60332 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       4         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DATA:{"temp":22.0,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":60678,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=59 T1=21649 T2=3 status=0 duration_ms=3
+DATA:{"temp":22.3,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":61689,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=60 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.8,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":62700,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=61 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.3,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":63711,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=62 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.6,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":64722,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=63 T1=19997 T2=3 status=0 duration_ms=4
+
+===== RTOS MONITOR =====
+Tick: 65358 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       4         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DATA:{"temp":22.5,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":65733,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=64 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.1,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":66744,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=65 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.1,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":67755,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=66 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.8,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":68766,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=67 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.6,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":69777,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+
+===== RTOS MONITOR =====
+Tick: 70384 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       4         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DHT11 sample=68 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.6,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":70788,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=69 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.6,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":71799,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=70 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.6,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":72810,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=71 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.5,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":73821,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=72 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.9,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":74832,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+
+===== RTOS MONITOR =====
+Tick: 75410 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       4         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DHT11 sample=73 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.1,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":75843,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=74 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.4,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":76854,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=75 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.0,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":77865,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=76 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.6,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":78876,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=77 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.3,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":79887,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+
+===== RTOS MONITOR =====
+Tick: 80436 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       4         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DHT11 sample=78 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.3,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":80898,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=79 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.7,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":81909,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=80 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.7,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":82920,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=81 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.3,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":83931,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=82 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.3,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":84942,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+
+===== RTOS MONITOR =====
+Tick: 85462 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       4         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DHT11 sample=83 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.2,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":85953,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=84 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.7,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":86964,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=85 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.8,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":87975,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=86 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.3,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":88986,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=87 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.0,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":89997,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+
+===== RTOS MONITOR =====
+Tick: 90488 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       0         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DHT11 sample=88 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.6,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":91008,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=89 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.2,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":92019,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.2,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":93030,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=90 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.4,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":94045,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=91 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.6,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":95056,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=92 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+
+===== RTOS MONITOR =====
+Tick: 95514 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       0         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DATA:{"temp":22.3,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":96067,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=93 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.2,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":97078,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=94 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.6,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":98089,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=95 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.5,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":99100,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=96 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+DATA:{"temp":22.1,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":100111,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+DHT11 sample=97 T1=19997 T2=3 status=0 duration_ms=4
+ERROR: MPU6050 I2C READ ERROR
+
+===== RTOS MONITOR =====
+Tick: 100540 ms
+Heap free: 9408 bytes
+
+Task        StackLeft   Alive
+DHT11       0         OK
+MPU6050     70         OK
+Logger      144         OK
+Alert       94         OK
+Monitor     130         OK
+
+Warn count : 0
+Last alert : none
+========================
+DATA:{"temp":22.2,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":101122,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=98 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.6,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":102133,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=99 T1=19997 T2=3 status=0 duration_ms=4
+DATA:{"temp":22.0,"hum":65.0,"pitch":0.00,"roll":0.00,"warn":0,"tick":103144,"reason":0,"dht11_data_ok":1,"mpu6050_data_ok":0}
+ERROR: MPU6050 I2C READ ERROR
+DHT11 sample=100 T1=19997 T2=3 status=0 duration_ms=4
